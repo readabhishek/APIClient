@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>API Client</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1a2e'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23ff6c37' opacity='.2'/%3E%3Cpath d='M10 16h12M18 12l4 4-4 4' stroke='%23ff6c37' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
 <style>
   /* ─── Reset & Base ─────────────────────────────────────────── */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -72,12 +73,81 @@
   .coll-delete:hover { color: #ff4444; }
   #sidebar-empty { padding: 24px 12px; text-align: center; color: #555; font-size: 12px; }
 
+  /* Saved Example items (response snapshots under a request) */
+  .example-item {
+    display: flex; align-items: center; gap: 0;
+    padding: 5px 12px 5px 36px; cursor: pointer; border-bottom: 1px solid #14142a;
+    background: #0c0c1a; transition: background .15s; font-size: 11px;
+  }
+  .indented-request + .example-item,
+  .collection-item + .example-item { border-top: none; }
+  .example-item:hover { background: #161630; }
+  .example-item.active { background: #221a35; border-left: 2px solid #ae81ff; }
+  .example-icon {
+    font-size: 11px; margin-right: 6px; flex-shrink: 0; opacity: .7;
+  }
+  .example-status {
+    font-size: 9px; font-weight: 700; padding: 1px 5px;
+    border-radius: 3px; margin-right: 6px; flex-shrink: 0;
+  }
+  .example-name {
+    flex: 1; color: #7a7a9a; font-size: 11px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .example-delete {
+    opacity: 0; background: none; border: none; color: #555;
+    cursor: pointer; font-size: 12px; padding: 0 3px; line-height: 1;
+    transition: opacity .15s, color .15s;
+  }
+  .example-item:hover .example-delete { opacity: 1; }
+  .example-delete:hover { color: #ff4444; }
+
+  /* Read-only overlay banner */
+  #readonly-banner {
+    display: none; background: #2a1f3d; border-bottom: 1px solid #3a2a55;
+    padding: 5px 16px; font-size: 11px; color: #ae81ff; flex-shrink: 0;
+    align-items: center; gap: 8px;
+  }
+  #readonly-banner.visible { display: flex; }
+  #readonly-banner .banner-label { font-weight: 600; }
+  #readonly-banner .btn-sm { font-size: 10px; padding: 2px 8px; }
+
   /* ─── Request Panel ─────────────────────────────────────────── */
   #workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 
+  /* Request Name Bar */
+  #req-name-bar {
+    display: flex; align-items: center; gap: 8px; padding: 6px 16px;
+    background: #12121f; border-bottom: 1px solid #1e1e35; flex-shrink: 0;
+  }
+  #req-name-input {
+    flex: 1; background: transparent; border: none; border-bottom: 1px solid transparent;
+    color: #d4d4d8; font-size: 14px; font-weight: 600; padding: 4px 2px;
+    outline: none; transition: border-color .2s;
+  }
+  #req-name-input:hover { border-bottom-color: #2e2e50; }
+  #req-name-input:focus { border-bottom-color: #ff6c37; }
+  #req-name-input::placeholder { color: #3a3a5a; font-weight: 400; }
+  #req-name-meta {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  #req-name-meta .meta-label {
+    font-size: 10px; color: #4a4a6a; text-transform: uppercase; letter-spacing: .06em;
+  }
+  #req-name-meta .meta-value {
+    font-size: 11px; color: #7a7a9a; background: #1e1e35; border: 1px solid #2e2e50;
+    border-radius: 3px; padding: 1px 6px; cursor: pointer; transition: all .15s;
+  }
+  #req-name-meta .meta-value:hover { color: #d4d4d8; border-color: #4a4a6a; }
+  #req-collection-tag, #req-folder-tag {
+    font-size: 11px; color: #7a7a9a; background: #1e1e35; border: 1px solid #2e2e50;
+    border-radius: 3px; padding: 1px 6px; cursor: pointer; transition: all .15s;
+  }
+  #req-collection-tag:hover, #req-folder-tag:hover { color: #d4d4d8; border-color: #4a4a6a; }
+
   /* URL Bar */
   #url-bar {
-    display: flex; gap: 8px; padding: 12px 16px;
+    display: flex; gap: 8px; padding: 8px 16px;
     background: #16162a; border-bottom: 1px solid #2a2a45; flex-shrink: 0;
   }
   #method-select {
@@ -315,14 +385,110 @@
   #sidebar-resize:hover { background: #ff6c37; }
 
   /* ─── Env Badge ─────────────────────────────────────────────── */
-  #env-section { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; }
+  #env-section { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 11px; }
   #env-section label { color: #5a5a7a; }
-  #env-input {
+  #env-select {
     background: #1e1e35; border: 1px solid #2e2e50; border-radius: 4px;
-    color: #a6e22e; font-size: 11px; padding: 3px 7px; outline: none;
-    font-family: monospace; width: 180px;
+    color: #d4d4d8; font-size: 11px; padding: 5px 8px; cursor: pointer;
+    outline: none; transition: all .15s; min-width: 120px;
   }
-  #env-input:focus { border-color: #ff6c37; }
+  #env-select:hover { border-color: #ff6c37; }
+  #env-select:focus { border-color: #ff6c37; }
+  #env-btn {
+    background: #1e1e35; border: 1px solid #2e2e50; border-radius: 4px;
+    color: #a6e22e; font-size: 11px; padding: 5px 10px; cursor: pointer;
+    outline: none; transition: all .15s;
+  }
+  #env-btn:hover { background: #2a2a50; border-color: #ff6c37; }
+
+  /* Environment Modal */
+  #env-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 101; align-items: center; justify-content: center; }
+  #env-modal-overlay.show { display: flex; }
+  #env-modal { background: #16162a; border: 1px solid #2a2a45; border-radius: 10px; padding: 20px; min-width: 600px; max-height: 75vh; overflow-y: auto; }
+  #env-modal h3 { font-size: 15px; color: #d4d4d8; margin-bottom: 12px; }
+  #env-modal-close { float: right; background: none; border: none; color: #7a7a9a; font-size: 20px; cursor: pointer; line-height: 1; }
+  #env-modal-close:hover { color: #d4d4d8; }
+
+  .env-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #2a2a45; }
+  .env-tab {
+    background: #1e1e35; border: 1px solid #2e2e50; border-radius: 4px;
+    color: #7a7a9a; font-size: 11px; padding: 6px 12px; cursor: pointer;
+    transition: all .15s; white-space: nowrap;
+  }
+  .env-tab:hover { border-color: #ff6c37; }
+  .env-tab.active { border-color: #ff6c37; color: #ff6c37; background: #2a1f3d; }
+  .env-tab.add-btn { color: #a6e22e; }
+
+  .env-controls { display: flex; gap: 8px; margin-bottom: 12px; }
+  .env-name-input {
+    flex: 1; background: #1e1e35; border: 1px solid #2e2e50; border-radius: 4px;
+    color: #d4d4d8; font-size: 12px; padding: 6px 10px; outline: none;
+  }
+  .env-name-input:focus { border-color: #ff6c37; }
+  .env-actions { display: flex; gap: 6px; }
+
+  #env-kv-table { width: 100%; }
+  #env-kv-table tbody { border-bottom: 1px solid #2a2a45; }
+
+  /* Modal form groups */
+  .modal-form-group { margin-bottom: 12px; }
+  .modal-form-group label { display: block; font-size: 11px; font-weight: 600; color: #7a7a9a; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 5px; }
+  .modal-form-group input, .modal-form-group select {
+    width: 100%; background: #1e1e35; border: 1px solid #2e2e50; border-radius: 5px;
+    color: #d4d4d8; padding: 7px 10px; font-size: 12px; outline: none;
+  }
+  .modal-form-group input:focus, .modal-form-group select:focus { border-color: #ff6c37; }
+
+  /* Folder styles */
+  .folder-item {
+    display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+    cursor: pointer; border-bottom: 1px solid #1a1a30; transition: background .15s;
+    background: #161629; user-select: none;
+  }
+  .folder-item:hover { background: #1e1e35; }
+  .folder-arrow {
+    display: inline-block; width: 12px; text-align: center; color: #7a7a9a;
+    transition: transform .15s; font-size: 10px; flex-shrink: 0;
+  }
+  .folder-arrow.collapsed { transform: rotate(-90deg); }
+  .folder-icon { font-size: 14px; flex-shrink: 0; color: #ff9800; }
+  .folder-name { flex: 1; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .folder-actions {
+    display: flex; gap: 4px; opacity: 0;
+    transition: opacity .15s;
+  }
+  .folder-item:hover .folder-actions { opacity: 1; }
+  .folder-rename, .folder-delete { background: none; border: none; color: #666; cursor: pointer; font-size: 12px; padding: 0 4px; line-height: 1; transition: color .15s; }
+  .folder-rename:hover { color: #66d9ef; }
+  .folder-delete:hover { color: #ff4444; }
+  .folder-content { display: none; }
+  .folder-content.visible { display: block; }
+  .indented-request { padding-left: 40px !important; background: #0f0f1f; }
+
+  /* Save Response button */
+  .btn-save-resp { color: #ff6c37 !important; border-color: #ff6c3740 !important; }
+  .btn-save-resp:hover { background: #ff6c3720 !important; color: #fff !important; border-color: #ff6c37 !important; }
+
+  /* ─── Persistence / Sync Status ─────────────────────────────── */
+  #sync-section {
+    display: flex; align-items: center; gap: 6px; margin-left: 8px;
+  }
+  #sync-section {
+    background: #1e1e35; border: 1px solid #2e2e50; border-radius: 4px;
+    padding: 3px 10px; display: flex; align-items: center; gap: 6px; cursor: pointer;
+    transition: all .15s;
+  }
+  #sync-section:hover { border-color: #4a4a6a; background: #2a2a50; }
+  #sync-section.synced { border-color: #4caf5040; }
+  .sync-dot {
+    width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  }
+  .sync-dot.disconnected { background: #666; }
+  .sync-dot.connected { background: #4caf50; }
+  .sync-dot.saving { background: #ff9800; animation: pulse .6s ease-in-out infinite; }
+  .sync-dot.needs-setup { background: #ff6c37; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  #sync-status-text { font-size: 10px; color: #4a4a6a; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -338,8 +504,13 @@
       API Client
     </div>
     <div id="env-section">
-      <label>Env vars (JSON):</label>
-      <input id="env-input" type="text" placeholder='{"base_url":"https://api.example.com"}' title="Environment variables as JSON — accessible in pre-request scripts as pm.environment.get(key)" />
+      <select id="env-select" onchange="switchEnvironment(this.value)" title="Active environment"></select>
+      <button id="env-btn" onclick="openEnvModal()" title="Manage environments">Manage Env</button>
+    </div>
+    <div id="sync-section" onclick="onSyncClick()" title="Click to connect storage">
+      <span class="sync-dot needs-setup" id="sync-dot"></span>
+      <span id="sync-btn-text" style="font-size:11px;color:#ff6c37;">Click to enable disk sync</span>
+      <span id="sync-status-text"></span>
     </div>
   </div>
 
@@ -351,6 +522,7 @@
       <div id="sidebar-header">
         <span>Collections</span>
         <button class="btn-sm" onclick="openNewRequest()" title="New Request">+ New</button>
+        <button class="btn-sm" onclick="openNewFolderModal()" title="New Folder">+ Folder</button>
       </div>
       <div id="sidebar-search">
         <input type="text" id="coll-search" placeholder="Search saved requests…" oninput="renderCollections()" />
@@ -364,6 +536,27 @@
     <!-- Workspace -->
     <div id="workspace">
 
+      <!-- Read-only banner for saved examples -->
+      <div id="readonly-banner">
+        <span class="banner-label">Saved Example (Read-Only)</span>
+        <span id="readonly-example-name" style="color:#d4d4d8;font-size:11px"></span>
+        <div style="margin-left:auto;display:flex;gap:6px;">
+          <button class="btn-sm" onclick="openParentRequest()">Open Parent Request</button>
+          <button class="btn-sm" onclick="exitReadOnly()">Close</button>
+        </div>
+      </div>
+
+      <!-- Request Name Bar -->
+      <div id="req-name-bar">
+        <input id="req-name-input" type="text" placeholder="Untitled Request — click to name" />
+        <div id="req-name-meta">
+          <span class="meta-label">Collection:</span>
+          <span id="req-collection-tag" onclick="openSaveModal()" title="Click to change collection/folder">Default</span>
+          <span class="meta-label" style="margin-left:4px">Folder:</span>
+          <span id="req-folder-tag" onclick="openSaveModal()" title="Click to change collection/folder">None</span>
+        </div>
+      </div>
+
       <!-- URL Bar -->
       <div id="url-bar">
         <select id="method-select" onchange="onMethodChange()">
@@ -376,7 +569,7 @@
           <option value="OPTIONS">OPTIONS</option>
         </select>
         <input id="url-input" type="text" placeholder="Enter request URL or use {{base_url}}/path" />
-        <button id="btn-save" onclick="openSaveModal()">Save</button>
+        <button id="btn-save" onclick="quickSave()">Save</button>
         <button id="btn-send" onclick="sendRequest()">Send</button>
       </div>
 
@@ -515,6 +708,7 @@
             <span class="resp-size" id="resp-size-badge"></span>
           </div>
           <div style="margin-left:auto;display:flex;gap:8px">
+            <button class="btn-sm btn-save-resp" id="btn-save-resp" onclick="saveResponseWithRequest()" title="Save request + response together">Save Response</button>
             <button class="btn-sm" onclick="copyResponse()">Copy</button>
             <button class="btn-sm" onclick="clearResponse()">Clear</button>
           </div>
@@ -549,14 +743,54 @@
   </div><!-- /main -->
 </div><!-- /app -->
 
-<!-- Save Modal -->
+<!-- Save Modal (collection/folder picker) -->
 <div id="modal-overlay">
   <div id="modal">
-    <h3>Save Request</h3>
-    <input type="text" id="save-name-input" placeholder="Request name…" />
+    <h3>Collection &amp; Folder</h3>
+    <div class="modal-form-group">
+      <label>Collection</label>
+      <input type="text" id="save-collection-input" placeholder="Collection name…" value="Default" />
+    </div>
+    <div class="modal-form-group">
+      <label>Folder</label>
+      <select id="save-folder-select">
+        <option value="">No Folder</option>
+      </select>
+    </div>
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-      <button class="btn-primary" onclick="saveRequest()">Save</button>
+      <button class="btn-primary" onclick="applyCollectionFolder()">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- Environment Modal -->
+<div id="env-modal-overlay">
+  <div id="env-modal">
+    <button id="env-modal-close" onclick="closeEnvModal()">&times;</button>
+    <h3>Manage Environments</h3>
+
+    <!-- Environment Tabs -->
+    <div class="env-tabs" id="env-tabs-container"></div>
+
+    <!-- Environment Name & Controls -->
+    <div class="env-controls">
+      <input type="text" class="env-name-input" id="env-name-input" placeholder="Environment name" onchange="renameEnvironment()" />
+      <div class="env-actions">
+        <button class="btn-sm" onclick="duplicateEnvironment()" title="Duplicate environment">Duplicate</button>
+        <button class="btn-sm" onclick="deleteEnvironment()" title="Delete environment">Delete</button>
+      </div>
+    </div>
+
+    <!-- KV Table for Selected Env -->
+    <table class="kv-table" id="env-kv-table">
+      <thead><tr><th></th><th>Key</th><th>Value</th><th></th></tr></thead>
+      <tbody id="env-body"></tbody>
+    </table>
+    <div style="margin-top: 12px;"><button class="btn-sm" onclick="addKVRow('env-body', saveEnvironment)">+ Add Variable</button></div>
+
+    <div style="margin-top: 16px; text-align: right;">
+      <button class="btn-cancel" onclick="closeEnvModal()">Close</button>
     </div>
   </div>
 </div>
@@ -569,10 +803,26 @@
 //  State
 // ════════════════════════════════════════════════════════════════
 let collections = JSON.parse(localStorage.getItem('api_collections') || '[]');
-let env = {};            // parsed env vars
+let folders = JSON.parse(localStorage.getItem('api_folders') || '[]');
+
+// Handle backward compatibility: migrate old envVars to new environments structure
+let environments = JSON.parse(localStorage.getItem('api_environments') || 'null');
+if (!environments) {
+  const oldEnvVars = JSON.parse(localStorage.getItem('api_env_vars') || '{}');
+  environments = [{ id: 1, name: 'Default', vars: oldEnvVars }];
+  localStorage.setItem('api_environments', JSON.stringify(environments));
+  localStorage.removeItem('api_env_vars');
+}
+
+let activeEnvId = parseInt(localStorage.getItem('api_active_env_id') || '1');
+let env = {}; // computed from active environment
 let consoleLines = [];   // captured console output
 let lastRawResponse = '';// for copy / raw view
 let respHeaders = {};
+let lastRespMeta = { status: 0, statusText: '', time: 0, size: 0 }; // response metadata
+let savedExamples = JSON.parse(localStorage.getItem('api_examples') || '[]');
+let isReadOnlyMode = false;   // true when viewing a saved example
+let currentExampleId = null;  // id of currently viewed example
 
 // ════════════════════════════════════════════════════════════════
 //  KV Row helpers
@@ -729,17 +979,146 @@ function onMethodChange() {
 // ════════════════════════════════════════════════════════════════
 //  Environment variables
 // ════════════════════════════════════════════════════════════════
-document.getElementById('env-input').addEventListener('input', () => {
-  try {
-    env = JSON.parse(document.getElementById('env-input').value || '{}');
-    localStorage.setItem('api_env', document.getElementById('env-input').value);
-  } catch(e) { /* invalid json — keep old env */ }
-});
-// Restore env
-const savedEnv = localStorage.getItem('api_env');
-if (savedEnv) {
-  document.getElementById('env-input').value = savedEnv;
-  try { env = JSON.parse(savedEnv); } catch(e) {}
+
+function getActiveEnvironment() {
+  return environments.find(e => e.id === activeEnvId) || environments[0];
+}
+
+function computeEnv() {
+  const activeEnv = getActiveEnvironment();
+  env = activeEnv ? { ...activeEnv.vars } : {};
+}
+
+function renderEnvSelector() {
+  const select = document.getElementById('env-select');
+  select.innerHTML = '';
+  environments.forEach(e => {
+    const opt = document.createElement('option');
+    opt.value = e.id;
+    opt.textContent = e.name;
+    opt.selected = e.id === activeEnvId;
+    select.appendChild(opt);
+  });
+}
+
+function switchEnvironment(id) {
+  activeEnvId = parseInt(id);
+  localStorage.setItem('api_active_env_id', String(activeEnvId));
+  computeEnv();
+  renderEnvSelector();
+  persistToDisk();
+}
+
+function renderEnvTabs() {
+  const container = document.getElementById('env-tabs-container');
+  container.innerHTML = '';
+  environments.forEach(e => {
+    const tab = document.createElement('button');
+    tab.className = 'env-tab' + (e.id === activeEnvId ? ' active' : '');
+    tab.textContent = e.name;
+    tab.onclick = () => {
+      activeEnvId = e.id;
+      localStorage.setItem('api_active_env_id', String(activeEnvId));
+      computeEnv();
+      renderEnvTabs();
+      renderEnvModal();
+    };
+    container.appendChild(tab);
+  });
+  const addBtn = document.createElement('button');
+  addBtn.className = 'env-tab add-btn';
+  addBtn.textContent = '+ New';
+  addBtn.onclick = () => addEnvironment();
+  container.appendChild(addBtn);
+}
+
+function renderEnvModal() {
+  const activeEnv = getActiveEnvironment();
+  const nameInput = document.getElementById('env-name-input');
+  nameInput.value = activeEnv.name;
+  const rows = Object.entries(activeEnv.vars).map(([k, v]) => ({ key: k, value: v, enabled: true }));
+  setKVRows('env-body', rows, saveEnvironment);
+}
+
+function openEnvModal() {
+  renderEnvTabs();
+  renderEnvModal();
+  document.getElementById('env-modal-overlay').classList.add('show');
+}
+
+function closeEnvModal() {
+  document.getElementById('env-modal-overlay').classList.remove('show');
+}
+
+function saveEnvironment() {
+  const rows = getKVRows('env-body');
+  const activeEnv = getActiveEnvironment();
+  activeEnv.vars = {};
+  rows.forEach(r => { if (r.key) activeEnv.vars[r.key] = r.value; });
+  computeEnv();
+  localStorage.setItem('api_environments', JSON.stringify(environments));
+  persistToDisk();
+}
+
+function addEnvironment() {
+  const newId = Math.max(...environments.map(e => e.id), 0) + 1;
+  const newEnv = { id: newId, name: 'New Environment', vars: {} };
+  environments.push(newEnv);
+  activeEnvId = newId;
+  localStorage.setItem('api_environments', JSON.stringify(environments));
+  localStorage.setItem('api_active_env_id', String(activeEnvId));
+  computeEnv();
+  renderEnvSelector();
+  renderEnvTabs();
+  renderEnvModal();
+  persistToDisk();
+}
+
+function deleteEnvironment() {
+  if (environments.length <= 1) {
+    showToast('Cannot delete the last environment', 'error');
+    return;
+  }
+  const activeEnv = getActiveEnvironment();
+  const idx = environments.findIndex(e => e.id === activeEnv.id);
+  environments.splice(idx, 1);
+  activeEnvId = environments[0].id;
+  localStorage.setItem('api_environments', JSON.stringify(environments));
+  localStorage.setItem('api_active_env_id', String(activeEnvId));
+  computeEnv();
+  renderEnvSelector();
+  renderEnvTabs();
+  renderEnvModal();
+  persistToDisk();
+  showToast('Environment deleted', 'success');
+}
+
+function duplicateEnvironment() {
+  const activeEnv = getActiveEnvironment();
+  const newId = Math.max(...environments.map(e => e.id), 0) + 1;
+  const newEnv = { id: newId, name: activeEnv.name + ' (copy)', vars: { ...activeEnv.vars } };
+  environments.push(newEnv);
+  activeEnvId = newId;
+  localStorage.setItem('api_environments', JSON.stringify(environments));
+  localStorage.setItem('api_active_env_id', String(activeEnvId));
+  computeEnv();
+  renderEnvSelector();
+  renderEnvTabs();
+  renderEnvModal();
+  persistToDisk();
+  showToast('Environment duplicated', 'success');
+}
+
+function renameEnvironment() {
+  const newName = document.getElementById('env-name-input').value.trim();
+  if (!newName) return;
+  const activeEnv = getActiveEnvironment();
+  activeEnv.name = newName;
+  localStorage.setItem('api_environments', JSON.stringify(environments));
+  renderEnvSelector();
+  renderEnvTabs();
+  persistToDisk();
+  showToast('Environment renamed', 'success');
 }
 
 function interpolate(str) {
@@ -759,7 +1138,15 @@ function buildPmObject(requestState) {
   const pm = {
     environment: {
       get: (k) => env[k],
-      set: (k, v) => { env[k] = v; try { const cur = JSON.parse(document.getElementById('env-input').value||'{}'); cur[k]=v; document.getElementById('env-input').value=JSON.stringify(cur); localStorage.setItem('api_env', JSON.stringify(cur)); } catch(e) {} }
+      set: (k, v) => {
+        env[k] = v;
+        const activeEnv = getActiveEnvironment();
+        if (activeEnv) {
+          activeEnv.vars[k] = v;
+          localStorage.setItem('api_environments', JSON.stringify(environments));
+          persistToDisk();
+        }
+      }
     },
     request: requestState,
     _logs: capturedLogs
@@ -891,6 +1278,7 @@ async function sendRequest() {
 //  Response rendering
 // ════════════════════════════════════════════════════════════════
 function showResponse(status, statusText, ms, bytes, body, headers) {
+  lastRespMeta = { status, statusText, time: ms, size: bytes };
   document.getElementById('resp-empty').style.display = 'none';
   document.getElementById('resp-meta').style.display = '';
 
@@ -950,6 +1338,7 @@ function clearResponseUI() {
   document.getElementById('resp-body-raw').textContent = '';
   document.getElementById('resp-headers-list').innerHTML = '';
   lastRawResponse = '';
+  lastRespMeta = { status: 0, statusText: '', time: 0, size: 0 };
 }
 
 function clearResponse() {
@@ -962,6 +1351,160 @@ function clearResponse() {
 function copyResponse() {
   if (!lastRawResponse) { showToast('No response to copy', 'error'); return; }
   navigator.clipboard.writeText(lastRawResponse).then(() => showToast('Copied to clipboard ✓', 'success'));
+}
+
+function saveResponseWithRequest() {
+  if (!lastRawResponse) { showToast('No response to save — send a request first', 'error'); return; }
+  const url = document.getElementById('url-input').value.trim();
+  if (!url) { showToast('Please enter a URL first', 'error'); return; }
+
+  // Ensure the parent request is saved first
+  if (!currentReqId) {
+    const name = document.getElementById('req-name-input').value.trim();
+    if (!name) {
+      document.getElementById('req-name-input').focus();
+      showToast('Please name the request first, then save the response', 'error');
+      return;
+    }
+    quickSave();
+  }
+
+  // Build saved example (read-only snapshot)
+  const now = new Date();
+  const timestamp = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const statusCode = lastRespMeta.status || 0;
+  const statusText = lastRespMeta.statusText || '';
+  const reqName = document.getElementById('req-name-input').value.trim() || 'Untitled';
+
+  const example = {
+    id: Date.now(),
+    parentRequestId: currentReqId,
+    name: `${statusCode} ${statusText} — ${timestamp}`,
+    method: document.getElementById('method-select').value,
+    url: document.getElementById('url-input').value,
+    status: statusCode,
+    statusText: statusText,
+    time: lastRespMeta.time,
+    size: lastRespMeta.size,
+    requestHeaders: getKVRows('headers-body'),
+    requestBody: document.getElementById('raw-body').value,
+    requestBodyType: document.querySelector('input[name=body-type]:checked').value,
+    responseBody: lastRawResponse,
+    responseHeaders: { ...respHeaders },
+    savedAt: now.toISOString()
+  };
+
+  savedExamples.push(example);
+  localStorage.setItem('api_examples', JSON.stringify(savedExamples));
+  renderCollections();
+  showToast('Response example saved', 'success');
+}
+
+function saveExamples() {
+  localStorage.setItem('api_examples', JSON.stringify(savedExamples));
+  persistToDisk();
+}
+
+function deleteExample(id) {
+  savedExamples = savedExamples.filter(e => e.id !== id);
+  saveExamples();
+  if (isReadOnlyMode && currentExampleId === id) exitReadOnly();
+  renderCollections();
+  showToast('Example deleted', 'success');
+}
+
+function loadExample(id) {
+  const ex = savedExamples.find(e => e.id === id);
+  if (!ex) return;
+
+  isReadOnlyMode = true;
+  currentExampleId = id;
+
+  // Show banner
+  document.getElementById('readonly-banner').classList.add('visible');
+  document.getElementById('readonly-example-name').textContent = ex.name;
+
+  // Populate fields (read-only visual)
+  document.getElementById('req-name-input').value = ex.name;
+  document.getElementById('req-name-input').readOnly = true;
+  document.getElementById('method-select').value = ex.method || 'GET';
+  document.getElementById('method-select').disabled = true;
+  document.getElementById('url-input').value = ex.url || '';
+  document.getElementById('url-input').readOnly = true;
+  document.getElementById('btn-send').disabled = true;
+  document.getElementById('btn-save').disabled = true;
+
+  // Show request headers
+  setKVRows('headers-body', ex.requestHeaders || [], updateHeadersBadge);
+  updateHeadersBadge();
+
+  // Show request body
+  document.getElementById('raw-body').value = ex.requestBody || '';
+
+  // Show response
+  const rStatus = ex.status || 0;
+  lastRawResponse = ex.responseBody;
+  respHeaders = ex.responseHeaders || {};
+  lastRespMeta = { status: rStatus, statusText: ex.statusText, time: ex.time, size: ex.size };
+  document.getElementById('resp-empty').style.display = 'none';
+  document.getElementById('resp-meta').style.display = '';
+  const badge = document.getElementById('resp-status-badge');
+  badge.textContent = rStatus + ' ' + (ex.statusText || '');
+  badge.className = 'resp-status ' + (rStatus < 300 ? 'status-2xx' : rStatus < 400 ? 'status-3xx' : rStatus < 500 ? 'status-4xx' : 'status-5xx');
+  document.getElementById('resp-time-badge').textContent = ex.time ? ex.time + ' ms' : '';
+  const kbSize = ex.size < 1024 ? ex.size + ' B' : (ex.size/1024).toFixed(2) + ' KB';
+  document.getElementById('resp-size-badge').textContent = ex.size ? kbSize : '';
+
+  const pretty = document.getElementById('resp-body-pretty');
+  pretty.style.display = '';
+  try {
+    pretty.innerHTML = syntaxHighlight(JSON.stringify(JSON.parse(ex.responseBody), null, 2));
+  } catch(e) { pretty.textContent = ex.responseBody; }
+  document.getElementById('resp-body-raw').textContent = ex.responseBody;
+
+  const hList = document.getElementById('resp-headers-list');
+  hList.innerHTML = '';
+  Object.entries(respHeaders).forEach(([k,v]) => {
+    const row = document.createElement('div');
+    row.className = 'resp-hdr-row';
+    row.innerHTML = `<span class="resp-hdr-key">${escHtml(k)}</span><span class="resp-hdr-val">${escHtml(v)}</span>`;
+    hList.appendChild(row);
+  });
+
+  switchRespTab('body-pretty', document.querySelector('#resp-tabs .resp-tab:first-child'));
+
+  // Highlight in sidebar
+  document.querySelectorAll('.collection-item, .example-item').forEach(el => el.classList.remove('active'));
+  const exEl = document.querySelector(`.example-item[data-example-id="${id}"]`);
+  if (exEl) exEl.classList.add('active');
+}
+
+function exitReadOnly() {
+  isReadOnlyMode = false;
+  currentExampleId = null;
+  document.getElementById('readonly-banner').classList.remove('visible');
+  document.getElementById('req-name-input').readOnly = false;
+  document.getElementById('method-select').disabled = false;
+  document.getElementById('url-input').readOnly = false;
+  document.getElementById('btn-send').disabled = false;
+  document.getElementById('btn-save').disabled = false;
+  openNewRequest();
+}
+
+function openParentRequest() {
+  const ex = savedExamples.find(e => e.id === currentExampleId);
+  if (!ex) { exitReadOnly(); return; }
+  // Exit read-only first
+  isReadOnlyMode = false;
+  currentExampleId = null;
+  document.getElementById('readonly-banner').classList.remove('visible');
+  document.getElementById('req-name-input').readOnly = false;
+  document.getElementById('method-select').disabled = false;
+  document.getElementById('url-input').readOnly = false;
+  document.getElementById('btn-send').disabled = false;
+  document.getElementById('btn-save').disabled = false;
+  // Load parent
+  loadRequest(ex.parentRequestId);
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -978,36 +1521,120 @@ function renderConsole() {
 }
 
 // ════════════════════════════════════════════════════════════════
+//  Folders management
+// ════════════════════════════════════════════════════════════════
+function saveFolders() {
+  localStorage.setItem('api_folders', JSON.stringify(folders));
+  persistToDisk();
+}
+
+function openNewFolderModal() {
+  const folderName = prompt('Folder name:', '');
+  if (folderName && folderName.trim()) {
+    const folder = {
+      id: Date.now().toString(),
+      name: folderName.trim(),
+      collapsed: false
+    };
+    folders.unshift(folder);
+    saveFolders();
+    renderCollections();
+    showToast('Folder created ✓', 'success');
+  }
+}
+
+function renameFolder(folderId, currentName) {
+  const newName = prompt('New folder name:', currentName);
+  if (newName && newName.trim()) {
+    const folder = folders.find(f => f.id === folderId);
+    if (folder) {
+      folder.name = newName.trim();
+      saveFolders();
+      renderCollections();
+      showToast('Folder renamed ✓', 'success');
+    }
+  }
+}
+
+function deleteFolder(folderId) {
+  if (confirm('Delete this folder? Requests will be moved to ungrouped.')) {
+    // Move all requests in this folder to ungrouped
+    collections.forEach(c => {
+      if (c.folderId === folderId) c.folderId = null;
+    });
+    folders = folders.filter(f => f.id !== folderId);
+    saveCollections();
+    saveFolders();
+    renderCollections();
+    showToast('Folder deleted ✓', 'success');
+  }
+}
+
+function toggleFolderCollapse(folderId) {
+  const folder = folders.find(f => f.id === folderId);
+  if (folder) {
+    folder.collapsed = !folder.collapsed;
+    saveFolders();
+    renderCollections();
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
 //  Collections (localStorage)
 // ════════════════════════════════════════════════════════════════
 function saveCollections() {
   localStorage.setItem('api_collections', JSON.stringify(collections));
+  persistToDisk();
 }
 
+// Current request metadata (collection, folder)
+let currentReqCollection = 'Default';
+let currentReqFolderId = null;
+let currentReqId = null; // tracks loaded request id for overwrite
+
 function openSaveModal() {
-  const name = document.getElementById('url-input').value.trim() || 'Untitled';
-  document.getElementById('save-name-input').value = name;
+  document.getElementById('save-collection-input').value = currentReqCollection;
+
+  // Populate folder dropdown
+  const folderSelect = document.getElementById('save-folder-select');
+  folderSelect.innerHTML = '<option value="">No Folder</option>';
+  folders.forEach(f => {
+    const opt = document.createElement('option');
+    opt.value = f.id;
+    opt.textContent = f.name;
+    folderSelect.appendChild(opt);
+  });
+  if (currentReqFolderId) folderSelect.value = currentReqFolderId;
+
   document.getElementById('modal-overlay').classList.add('show');
-  setTimeout(() => document.getElementById('save-name-input').select(), 50);
+  setTimeout(() => document.getElementById('save-collection-input').focus(), 50);
 }
 
 function closeModal() {
   document.getElementById('modal-overlay').classList.remove('show');
 }
 
-document.getElementById('save-name-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter') saveRequest();
-  if (e.key === 'Escape') closeModal();
-});
+function applyCollectionFolder() {
+  currentReqCollection = document.getElementById('save-collection-input').value.trim() || 'Default';
+  currentReqFolderId = document.getElementById('save-folder-select').value || null;
 
-function saveRequest() {
-  const name = document.getElementById('save-name-input').value.trim();
-  if (!name) { showToast('Please enter a request name', 'error'); return; }
+  // Update inline tags
+  document.getElementById('req-collection-tag').textContent = currentReqCollection;
+  const folderObj = folders.find(f => String(f.id) === String(currentReqFolderId));
+  document.getElementById('req-folder-tag').textContent = folderObj ? folderObj.name : 'None';
 
+  closeModal();
+  showToast('Collection & folder updated', 'success');
+}
+
+function buildRequestObject() {
+  const name = document.getElementById('req-name-input').value.trim() || 'Untitled Request';
   const bodyType = document.querySelector('input[name=body-type]:checked').value;
-  const req = {
-    id: Date.now(),
+  return {
+    id: currentReqId || Date.now(),
     name,
+    collection: currentReqCollection,
+    folderId: currentReqFolderId,
     method: document.getElementById('method-select').value,
     url: document.getElementById('url-input').value,
     params: getKVRows('params-body'),
@@ -1028,26 +1655,55 @@ function saveRequest() {
     urlEncoded: getKVRows('urlenc-body'),
     script: document.getElementById('script-area').value,
     savedAt: new Date().toISOString(),
-    response: lastRawResponse ? { body: lastRawResponse, headers: respHeaders } : null
+    response: lastRawResponse ? { body: lastRawResponse, headers: respHeaders, status: lastRespMeta.status, statusText: lastRespMeta.statusText, time: lastRespMeta.time, size: lastRespMeta.size } : null
   };
+}
 
-  // Update existing if same name
-  const idx = collections.findIndex(c => c.name === name);
+function quickSave() {
+  const name = document.getElementById('req-name-input').value.trim();
+  if (!name) {
+    document.getElementById('req-name-input').focus();
+    document.getElementById('req-name-input').style.borderBottomColor = '#f44336';
+    setTimeout(() => document.getElementById('req-name-input').style.borderBottomColor = '', 1500);
+    showToast('Please name your request first', 'error');
+    return;
+  }
+
+  const req = buildRequestObject();
+
+  // Update existing if same id, or same name+collection
+  const idxById = currentReqId ? collections.findIndex(c => c.id === currentReqId) : -1;
+  const idxByName = collections.findIndex(c => c.name === req.name && c.collection === req.collection);
+  const idx = idxById >= 0 ? idxById : idxByName;
+
   if (idx >= 0) {
     req.id = collections[idx].id;
     collections[idx] = req;
   } else {
+    req.id = Date.now();
     collections.unshift(req);
   }
+  currentReqId = req.id;
   saveCollections();
-  closeModal();
   renderCollections();
-  showToast('Request saved ✓', 'success');
+  showToast('Request saved', 'success');
 }
+
+// Legacy alias so saveResponseWithRequest still works
+function saveRequest() { quickSave(); }
 
 function loadRequest(id) {
   const req = collections.find(c => c.id === id);
   if (!req) return;
+
+  // Set inline name & metadata
+  currentReqId = req.id;
+  currentReqCollection = req.collection || 'Default';
+  currentReqFolderId = req.folderId || null;
+  document.getElementById('req-name-input').value = req.name || '';
+  document.getElementById('req-collection-tag').textContent = currentReqCollection;
+  const folderObj = folders.find(f => String(f.id) === String(currentReqFolderId));
+  document.getElementById('req-folder-tag').textContent = folderObj ? folderObj.name : 'None';
 
   document.getElementById('method-select').value = req.method || 'GET';
   document.getElementById('url-input').value = req.url || '';
@@ -1083,13 +1739,26 @@ function loadRequest(id) {
   if (req.response) {
     lastRawResponse = req.response.body;
     respHeaders = req.response.headers || {};
+    const rStatus = req.response.status || 0;
+    const rStatusText = req.response.statusText || '';
+    const rTime = req.response.time || 0;
+    const rSize = req.response.size || 0;
+    lastRespMeta = { status: rStatus, statusText: rStatusText, time: rTime, size: rSize };
+
     document.getElementById('resp-empty').style.display = 'none';
     document.getElementById('resp-meta').style.display = '';
     const badge = document.getElementById('resp-status-badge');
-    badge.textContent = 'Saved Response';
-    badge.className = 'resp-status status-2xx';
-    document.getElementById('resp-time-badge').textContent = '';
-    document.getElementById('resp-size-badge').textContent = '(saved)';
+    if (rStatus) {
+      badge.textContent = rStatus + ' ' + rStatusText;
+      badge.className = 'resp-status ' + (rStatus < 300 ? 'status-2xx' : rStatus < 400 ? 'status-3xx' : rStatus < 500 ? 'status-4xx' : 'status-5xx');
+    } else {
+      badge.textContent = 'Saved Response';
+      badge.className = 'resp-status status-2xx';
+    }
+    document.getElementById('resp-time-badge').textContent = rTime ? rTime + ' ms' : '';
+    const kbSize = rSize < 1024 ? rSize + ' B' : (rSize/1024).toFixed(2) + ' KB';
+    document.getElementById('resp-size-badge').textContent = rSize ? kbSize : '(saved)';
+
     const pretty = document.getElementById('resp-body-pretty');
     pretty.style.display = '';
     try {
@@ -1116,42 +1785,139 @@ function loadRequest(id) {
 
 function deleteRequest(id) {
   collections = collections.filter(c => c.id !== id);
+  // Also delete any saved examples for this request
+  savedExamples = savedExamples.filter(e => e.parentRequestId !== id);
+  saveExamples();
   saveCollections();
   renderCollections();
+  if (currentReqId === id) openNewRequest();
   showToast('Request deleted', 'success');
+}
+
+function renderExamplesForRequest(requestId, container, indented) {
+  const examples = savedExamples.filter(e => e.parentRequestId === requestId);
+  examples.forEach(ex => {
+    const exItem = document.createElement('div');
+    exItem.className = 'example-item' + (indented ? ' indented-request' : '');
+    exItem.style.paddingLeft = indented ? '52px' : '36px';
+    exItem.dataset.exampleId = ex.id;
+    const sc = ex.status || 0;
+    const statusCls = sc < 300 ? 'status-2xx' : sc < 400 ? 'status-3xx' : sc < 500 ? 'status-4xx' : 'status-5xx';
+    exItem.innerHTML = `
+      <span class="example-icon">&#128196;</span>
+      <span class="example-status ${statusCls}">${sc}</span>
+      <span class="example-name" title="${escHtml(ex.savedAt)}">${escHtml(ex.name)}</span>
+      <button class="example-delete" title="Delete example">&times;</button>
+    `;
+    exItem.onclick = (e) => {
+      if (e.target.classList.contains('example-delete')) { e.stopPropagation(); deleteExample(ex.id); return; }
+      loadExample(ex.id);
+    };
+    if (isReadOnlyMode && currentExampleId === ex.id) exItem.classList.add('active');
+    container.appendChild(exItem);
+  });
 }
 
 function renderCollections() {
   const query = (document.getElementById('coll-search').value || '').toLowerCase();
   const list = document.getElementById('collections-list');
-  const filtered = collections.filter(c => c.name.toLowerCase().includes(query) || c.url.toLowerCase().includes(query));
+  const filtered = collections.filter(c =>
+    (c.name.toLowerCase().includes(query) || c.url.toLowerCase().includes(query)) &&
+    (!c.collection || c.collection.toLowerCase().includes(query))
+  );
 
-  if (!filtered.length) {
+  if (!filtered.length && !folders.length) {
     list.innerHTML = `<div id="sidebar-empty">${query ? 'No matches found.' : 'No saved requests yet.<br/>Click <strong>Save</strong> to save a request.'}</div>`;
     return;
   }
 
   list.innerHTML = '';
-  filtered.forEach(c => {
-    const item = document.createElement('div');
-    item.className = 'collection-item';
-    item.dataset.id = c.id;
-    const colors = { GET:'#4caf50',POST:'#ff9800',PUT:'#2196f3',PATCH:'#9c27b0',DELETE:'#f44336',HEAD:'#607d8b',OPTIONS:'#00bcd4' };
-    const col = colors[c.method] || '#9e9e9e';
-    item.innerHTML = `
-      <span class="coll-method" style="color:${col};border:1px solid ${col}30;background:${col}15">${c.method}</span>
-      <span class="coll-name" title="${escHtml(c.url)}">${escHtml(c.name)}</span>
-      <button class="coll-delete" title="Delete">×</button>
+
+  // Render folders
+  folders.forEach(folder => {
+    const folderRequests = filtered.filter(c => c.folderId === folder.id);
+
+    // Folder header
+    const folderDiv = document.createElement('div');
+    folderDiv.className = 'folder-item';
+    folderDiv.innerHTML = `
+      <span class="folder-arrow ${folder.collapsed ? 'collapsed' : ''}">▼</span>
+      <span class="folder-icon">📁</span>
+      <span class="folder-name">${escHtml(folder.name)}</span>
+      <span class="folder-actions">
+        <button class="folder-rename" onclick="event.stopPropagation(); renameFolder('${folder.id}', '${escHtml(folder.name)}')" title="Rename">✎</button>
+        <button class="folder-delete" onclick="event.stopPropagation(); deleteFolder('${folder.id}')" title="Delete">×</button>
+      </span>
     `;
-    item.onclick = (e) => {
-      if (e.target.classList.contains('coll-delete')) { deleteRequest(c.id); return; }
-      loadRequest(c.id);
-    };
-    list.appendChild(item);
+    folderDiv.onclick = () => toggleFolderCollapse(folder.id);
+    list.appendChild(folderDiv);
+
+    // Folder content (requests)
+    const contentDiv = document.createElement('div');
+    contentDiv.className = `folder-content ${!folder.collapsed ? 'visible' : ''}`;
+
+    folderRequests.forEach(c => {
+      const item = document.createElement('div');
+      item.className = 'collection-item indented-request';
+      item.dataset.id = c.id;
+      const colors = { GET:'#4caf50',POST:'#ff9800',PUT:'#2196f3',PATCH:'#9c27b0',DELETE:'#f44336',HEAD:'#607d8b',OPTIONS:'#00bcd4' };
+      const col = colors[c.method] || '#9e9e9e';
+      item.innerHTML = `
+        <span class="coll-method" style="color:${col};border:1px solid ${col}30;background:${col}15">${c.method}</span>
+        <span class="coll-name" title="${escHtml(c.url)}">${escHtml(c.name)}</span>
+        <button class="coll-delete" title="Delete">×</button>
+      `;
+      item.onclick = (e) => {
+        if (e.target.classList.contains('coll-delete')) { deleteRequest(c.id); return; }
+        loadRequest(c.id);
+      };
+      contentDiv.appendChild(item);
+      // Render saved examples for this request
+      renderExamplesForRequest(c.id, contentDiv, true);
+    });
+    list.appendChild(contentDiv);
   });
+
+  // Render ungrouped requests
+  const ungroupedRequests = filtered.filter(c => !c.folderId);
+  if (ungroupedRequests.length) {
+    if (folders.length) {
+      const ungroupedDiv = document.createElement('div');
+      ungroupedDiv.className = 'folder-item' ;
+      ungroupedDiv.style.background = '#0f0f1f';
+      ungroupedDiv.innerHTML = `<span class="folder-icon" style="color:#7a7a9a">•</span><span class="folder-name" style="color:#7a7a9a">Ungrouped</span>`;
+      list.appendChild(ungroupedDiv);
+    }
+
+    ungroupedRequests.forEach(c => {
+      const item = document.createElement('div');
+      item.className = 'collection-item' + (folders.length ? ' indented-request' : '');
+      item.dataset.id = c.id;
+      const colors = { GET:'#4caf50',POST:'#ff9800',PUT:'#2196f3',PATCH:'#9c27b0',DELETE:'#f44336',HEAD:'#607d8b',OPTIONS:'#00bcd4' };
+      const col = colors[c.method] || '#9e9e9e';
+      item.innerHTML = `
+        <span class="coll-method" style="color:${col};border:1px solid ${col}30;background:${col}15">${c.method}</span>
+        <span class="coll-name" title="${escHtml(c.url)}">${escHtml(c.name)}</span>
+        <button class="coll-delete" title="Delete">×</button>
+      `;
+      item.onclick = (e) => {
+        if (e.target.classList.contains('coll-delete')) { deleteRequest(c.id); return; }
+        loadRequest(c.id);
+      };
+      list.appendChild(item);
+      // Render saved examples for this request
+      renderExamplesForRequest(c.id, list, folders.length > 0);
+    });
+  }
 }
 
 function openNewRequest() {
+  currentReqId = null;
+  currentReqCollection = 'Default';
+  currentReqFolderId = null;
+  document.getElementById('req-name-input').value = '';
+  document.getElementById('req-collection-tag').textContent = 'Default';
+  document.getElementById('req-folder-tag').textContent = 'None';
   document.getElementById('method-select').value = 'GET';
   document.getElementById('url-input').value = '';
   document.getElementById('params-body').innerHTML = '';
@@ -1164,6 +1930,13 @@ function openNewRequest() {
   onAuthTypeChange();
   document.querySelectorAll('input[name=body-type]')[0].checked = true;
   onBodyTypeChange();
+
+  // Seed 4 blank rows in params and headers
+  for (let i = 0; i < 4; i++) {
+    addKVRow('params-body', updateParamsBadge);
+    addKVRow('headers-body', updateHeadersBadge);
+  }
+
   updateParamsBadge(); updateHeadersBadge();
   clearResponseUI();
   document.querySelectorAll('.collection-item').forEach(el => el.classList.remove('active'));
@@ -1254,13 +2027,250 @@ document.getElementById('modal-overlay').addEventListener('click', e => {
   if (e.target === document.getElementById('modal-overlay')) closeModal();
 });
 
+// Click outside env modal to close
+document.getElementById('env-modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('env-modal-overlay')) closeEnvModal();
+});
+
+// ════════════════════════════════════════════════════════════════
+//  File-based Persistence (File System Access API — no server needed)
+//
+//  How it works:
+//  1. First visit: user clicks the sync badge → browser shows folder picker
+//     User selects the project root (e.g. APIClient/).
+//  2. We create/use a ./data/ subfolder and save api-client-data.json in it.
+//  3. The directory handle is stored in IndexedDB so on all future visits
+//     the app auto-reconnects WITHOUT any user interaction.
+//  4. Every save (collections, env, examples, folders) auto-writes to disk.
+// ════════════════════════════════════════════════════════════════
+const DATA_DIR_NAME = 'data';
+const DATA_FILE_NAME = 'api-client-data.json';
+let rootDirHandle = null;   // project root handle
+let dataDirHandle = null;   // ./data/ handle
+let isSynced = false;
+let saveTimeout = null;
+
+// ── IndexedDB: remember the directory handle across sessions ──
+function openHandleDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('APIClientPersist', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('handles');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function storeHandle(handle) {
+  try {
+    const db = await openHandleDB();
+    const tx = db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').put(handle, 'rootDir');
+    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+  } catch(e) { console.warn('Could not store handle:', e); }
+}
+async function getStoredHandle() {
+  try {
+    const db = await openHandleDB();
+    const tx = db.transaction('handles', 'readonly');
+    const req = tx.objectStore('handles').get('rootDir');
+    return await new Promise(res => { req.onsuccess = () => res(req.result || null); req.onerror = () => res(null); });
+  } catch(e) { return null; }
+}
+
+// ── UI updates ──
+function updateSyncUI(state, text) {
+  const dot = document.getElementById('sync-dot');
+  const btnText = document.getElementById('sync-btn-text');
+  const statusText = document.getElementById('sync-status-text');
+  const section = document.getElementById('sync-section');
+  dot.className = 'sync-dot ' + state;
+  if (state === 'connected') {
+    btnText.textContent = 'Synced to ./data/';
+    btnText.style.color = '#4caf50';
+    section.classList.add('synced');
+    section.title = 'Data is being saved to ./data/api-client-data.json';
+  } else if (state === 'saving') {
+    btnText.textContent = 'Saving…';
+    btnText.style.color = '#ff9800';
+  } else if (state === 'needs-setup') {
+    btnText.textContent = 'Click to enable disk sync';
+    btnText.style.color = '#ff6c37';
+    section.classList.remove('synced');
+    section.title = 'Click to select your project folder for persistent storage';
+  } else {
+    btnText.textContent = 'Not connected';
+    btnText.style.color = '#7a7a9a';
+    section.classList.remove('synced');
+  }
+  statusText.textContent = text || '';
+}
+
+// ── Data gather / restore ──
+function gatherAllData() {
+  return { version: 1, collections, folders, environments, activeEnvId, savedExamples };
+}
+function restoreAllData(data) {
+  if (!data || !data.version) return false;
+  if (data.collections) { collections = data.collections; localStorage.setItem('api_collections', JSON.stringify(collections)); }
+  if (data.folders) { folders = data.folders; localStorage.setItem('api_folders', JSON.stringify(folders)); }
+  if (data.environments) { environments = data.environments; localStorage.setItem('api_environments', JSON.stringify(environments)); }
+  if (data.activeEnvId) { activeEnvId = data.activeEnvId; localStorage.setItem('api_active_env_id', String(activeEnvId)); }
+  if (data.savedExamples) { savedExamples = data.savedExamples; localStorage.setItem('api_examples', JSON.stringify(savedExamples)); }
+  computeEnv();
+  renderEnvSelector();
+  renderCollections();
+  return true;
+}
+
+// ── Ensure ./data/ subdirectory exists ──
+async function ensureDataDir() {
+  if (!rootDirHandle) return null;
+  dataDirHandle = await rootDirHandle.getDirectoryHandle(DATA_DIR_NAME, { create: true });
+  return dataDirHandle;
+}
+
+// ── Write to ./data/api-client-data.json ──
+async function writeToDisk() {
+  if (!isSynced || !dataDirHandle) return;
+  try {
+    updateSyncUI('saving', '');
+    const fileHandle = await dataDirHandle.getFileHandle(DATA_FILE_NAME, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(JSON.stringify(gatherAllData(), null, 2));
+    await writable.close();
+    updateSyncUI('connected', 'Saved ' + new Date().toLocaleTimeString());
+  } catch(e) {
+    console.error('Disk write failed:', e);
+    updateSyncUI('connected', 'Write error — click to reconnect');
+    isSynced = false;
+  }
+}
+
+// ── Debounced persist — every save function calls this ──
+function persistToDisk() {
+  if (!isSynced) return;
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(writeToDisk, 300);
+}
+
+// ── Read from ./data/api-client-data.json ──
+async function readFromDisk() {
+  if (!dataDirHandle) return null;
+  try {
+    const fileHandle = await dataDirHandle.getFileHandle(DATA_FILE_NAME);
+    const file = await fileHandle.getFile();
+    const text = await file.text();
+    return JSON.parse(text);
+  } catch(e) { return null; } // file doesn't exist yet
+}
+
+// ── Connect: grant access to project root ──
+async function connectToFolder() {
+  if (!('showDirectoryPicker' in window)) {
+    showToast('Use Chrome or Edge for disk sync. Data is saved to localStorage for now.', 'error');
+    updateSyncUI('disconnected', 'Browser unsupported');
+    return;
+  }
+  try {
+    rootDirHandle = await window.showDirectoryPicker({ id: 'api-client-root', mode: 'readwrite' });
+    await storeHandle(rootDirHandle);
+    await finishConnect();
+  } catch(e) {
+    if (e.name === 'AbortError') return; // user cancelled
+    console.error('Connect failed:', e);
+    showToast('Could not connect to folder', 'error');
+  }
+}
+
+async function finishConnect() {
+  await ensureDataDir();
+  isSynced = true;
+
+  // Load existing disk data or write current state
+  const diskData = await readFromDisk();
+  if (diskData && diskData.version) {
+    restoreAllData(diskData);
+  } else {
+    await writeToDisk();
+  }
+  updateSyncUI('connected', './data/');
+}
+
+// ── Auto-reconnect on page load (no user gesture needed) ──
+async function tryAutoReconnect() {
+  try {
+    const stored = await getStoredHandle();
+    if (!stored) { updateSyncUI('needs-setup', ''); return; }
+
+    // Check existing permission (no prompt)
+    let perm = await stored.queryPermission({ mode: 'readwrite' });
+    if (perm === 'granted') {
+      rootDirHandle = stored;
+      await finishConnect();
+      return;
+    }
+
+    // Some browsers allow requesting permission without gesture if previously granted
+    try {
+      perm = await stored.requestPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        rootDirHandle = stored;
+        await finishConnect();
+        return;
+      }
+    } catch(e) { /* expected in some browsers */ }
+
+    // Permission not granted — show the setup prompt but store handle for quick re-grant
+    updateSyncUI('needs-setup', 'Click to re-authorize');
+  } catch(e) {
+    console.log('Auto-reconnect skipped:', e.message);
+    updateSyncUI('needs-setup', '');
+  }
+}
+
+// ── Click handler on the sync badge ──
+async function onSyncClick() {
+  if (isSynced) {
+    // Already connected — force save
+    await writeToDisk();
+    showToast('Data synced to ./data/', 'success');
+    return;
+  }
+
+  // Try re-granting stored handle first (faster than folder picker)
+  const stored = await getStoredHandle();
+  if (stored) {
+    try {
+      const perm = await stored.requestPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        rootDirHandle = stored;
+        await finishConnect();
+        showToast('Reconnected to project folder', 'success');
+        return;
+      }
+    } catch(e) { /* fall through to picker */ }
+  }
+
+  // First time or handle lost — show folder picker
+  await connectToFolder();
+  if (isSynced) showToast('Connected! Data saves to ./data/api-client-data.json', 'success');
+}
+
 // ════════════════════════════════════════════════════════════════
 //  Init
 // ════════════════════════════════════════════════════════════════
+computeEnv();
+renderEnvSelector();
 renderCollections();
-// Seed a placeholder row in params & headers for discoverability
-addKVRow('params-body', updateParamsBadge);
-addKVRow('headers-body', updateHeadersBadge);
+// Seed 4 blank rows in params & headers for discoverability
+for (let i = 0; i < 4; i++) {
+  addKVRow('params-body', updateParamsBadge);
+  addKVRow('headers-body', updateHeadersBadge);
+}
+updateParamsBadge();
+updateHeadersBadge();
+
+// Auto-reconnect to previously authorized project folder
+tryAutoReconnect();
 </script>
 </body>
 </html>
