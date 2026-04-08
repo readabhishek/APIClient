@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>API Client</title>
+<style>
+  /* ─── Reset & Base ─────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; font-size: 13px; background: #1a1a2e; color: #d4d4d8; overflow: hidden; }
+
+  /* ─── Scrollbars ────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #1e1e2e; }
+  ::-webkit-scrollbar-thumb { background: #3f3f5a; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #5a5a7a; }
+
+  /* ─── Layout ────────────────────────────────────────────────── */
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* ─── Top Bar ───────────────────────────────────────────────── */
+  #topbar {
+    display: flex; align-items: center; gap: 12px;
+    background: #12121f; border-bottom: 1px solid #2a2a45;
+    padding: 0 16px; height: 48px; flex-shrink: 0;
+  }
+  #topbar .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: #ff6c37; }
+  #topbar .logo svg { width: 24px; height: 24px; }
+  #topbar-actions { margin-left: auto; display: flex; gap: 8px; }
+
+  /* ─── Main Area ─────────────────────────────────────────────── */
+  #main { display: flex; flex: 1; overflow: hidden; }
+
+  /* ─── Sidebar ───────────────────────────────────────────────── */
+  #sidebar {
+    width: 260px; min-width: 200px; background: #12121f;
+    border-right: 1px solid #2a2a45; display: flex;
+    flex-direction: column; flex-shrink: 0;
+  }
+  #sidebar-header {
+    padding: 10px 12px; border-bottom: 1px solid #2a2a45;
+    display: flex; align-items: center; gap: 8px;
+  }
+  #sidebar-header span { font-weight: 600; font-size: 12px; color: #a0a0bc; text-transform: uppercase; letter-spacing: .08em; flex: 1; }
+  #sidebar-search {
+    padding: 8px 12px; border-bottom: 1px solid #1e1e35;
+  }
+  #sidebar-search input {
+    width: 100%; background: #1e1e35; border: 1px solid #2e2e50;
+    border-radius: 4px; padding: 5px 8px; color: #d4d4d8; outline: none; font-size: 12px;
+  }
+  #sidebar-search input:focus { border-color: #ff6c37; }
+  #collections-list { flex: 1; overflow-y: auto; }
+  .collection-item {
+    display: flex; align-items: center; gap: 0;
+    padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #1a1a30;
+    transition: background .15s;
+  }
+  .collection-item:hover { background: #1e1e35; }
+  .collection-item.active { background: #2a1f3d; border-left: 2px solid #ff6c37; }
+  .coll-method {
+    font-size: 10px; font-weight: 700; padding: 2px 5px;
+    border-radius: 3px; min-width: 42px; text-align: center; margin-right: 8px; flex-shrink: 0;
+  }
+  .coll-name { flex: 1; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .coll-delete {
+    opacity: 0; background: none; border: none; color: #666;
+    cursor: pointer; font-size: 14px; padding: 0 4px; line-height: 1;
+    transition: opacity .15s, color .15s;
+  }
+  .collection-item:hover .coll-delete { opacity: 1; }
+  .coll-delete:hover { color: #ff4444; }
+  #sidebar-empty { padding: 24px 12px; text-align: center; color: #555; font-size: 12px; }
+
+  /* ─── Request Panel ─────────────────────────────────────────── */
+  #workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* URL Bar */
+  #url-bar {
+    display: flex; gap: 8px; padding: 12px 16px;
+    background: #16162a; border-bottom: 1px solid #2a2a45; flex-shrink: 0;
+  }
+  #method-select {
+    background: #1e1e35; border: 1px solid #2e2e50; border-radius: 6px;
+    color: #ff6c37; font-weight: 700; font-size: 13px;
+    padding: 0 10px; cursor: pointer; outline: none; min-width: 100px;
+  }
+  #method-select option { background: #1e1e35; color: #d4d4d8; font-weight: 600; }
+  #url-input {
+    flex: 1; background: #1e1e35; border: 1px solid #2e2e50;
+    border-radius: 6px; padding: 8px 12px; color: #d4d4d8;
+    font-size: 13px; outline: none;
+  }
+  #url-input:focus { border-color: #ff6c37; }
+  #url-input::placeholder { color: #4a4a6a; }
+  #btn-send {
+    background: #ff6c37; border: none; border-radius: 6px;
+    color: #fff; font-weight: 600; padding: 0 22px; cursor: pointer;
+    font-size: 13px; transition: background .15s;
+  }
+  #btn-send:hover { background: #e55a28; }
+  #btn-send:disabled { background: #7a3a20; cursor: not-allowed; }
+  #btn-save {
+    background: #1e1e35; border: 1px solid #2e2e50; border-radius: 6px;
+    color: #a0a0bc; font-size: 13px; padding: 0 16px; cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  #btn-save:hover { background: #2a2a50; color: #fff; }
+
+  /* ─── Request Tabs ──────────────────────────────────────────── */
+  #req-tabs { display: flex; align-items: center; background: #12121f; border-bottom: 1px solid #2a2a45; padding: 0 16px; flex-shrink: 0; }
+  .tab-btn {
+    background: none; border: none; color: #7a7a9a; cursor: pointer;
+    padding: 10px 14px; font-size: 12px; font-weight: 500; position: relative;
+    transition: color .15s;
+  }
+  .tab-btn:hover { color: #d4d4d8; }
+  .tab-btn.active { color: #ff6c37; }
+  .tab-btn.active::after {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0;
+    height: 2px; background: #ff6c37; border-radius: 2px 2px 0 0;
+  }
+  .tab-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #ff6c37; color: #fff; border-radius: 8px;
+    font-size: 9px; font-weight: 700; padding: 1px 5px; margin-left: 4px;
+  }
+
+  /* ─── Request Content ───────────────────────────────────────── */
+  #req-content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .req-panel { display: none; flex: 1; overflow-y: auto; padding: 12px 16px; }
+  .req-panel.active { display: flex; flex-direction: column; }
+
+  /* KV Table (params / headers) */
+  .kv-table { width: 100%; border-collapse: collapse; }
+  .kv-table th {
+    text-align: left; padding: 6px 8px; font-size: 11px; font-weight: 600;
+    color: #7a7a9a; text-transform: uppercase; letter-spacing: .06em;
+    border-bottom: 1px solid #2a2a45;
+  }
+  .kv-row td { padding: 4px; border-bottom: 1px solid #1e1e35; }
+  .kv-row td:first-child { width: 28px; text-align: center; }
+  .kv-row td:last-child { width: 36px; text-align: center; }
+  .kv-check { width: 14px; height: 14px; accent-color: #ff6c37; cursor: pointer; }
+  .kv-input {
+    width: 100%; background: transparent; border: none; color: #d4d4d8;
+    padding: 5px 6px; border-radius: 3px; outline: none; font-size: 12px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+  .kv-input:focus { background: #1e1e35; }
+  .kv-input::placeholder { color: #3a3a5a; }
+  .kv-del {
+    background: none; border: none; color: #4a4a6a; cursor: pointer;
+    font-size: 16px; line-height: 1; transition: color .15s;
+  }
+  .kv-del:hover { color: #ff4444; }
+  .kv-add-row { margin-top: 6px; }
+  .btn-sm {
+    background: none; border: 1px solid #2e2e50; border-radius: 4px;
+    color: #7a7a9a; font-size: 11px; padding: 4px 10px; cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-sm:hover { background: #1e1e35; color: #d4d4d8; border-color: #4a4a6a; }
+
+  /* Body */
+  #body-type-row { display: flex; align-items: center; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+  .body-radio-label { display: flex; align-items: center; gap: 4px; cursor: pointer; color: #7a7a9a; font-size: 12px; transition: color .15s; }
+  .body-radio-label:hover { color: #d4d4d8; }
+  .body-radio-label input[type=radio] { accent-color: #ff6c37; }
+  .body-radio-label.selected { color: #ff6c37; }
+  #raw-format-select {
+    background: #1e1e35; border: 1px solid #2e2e50; border-radius: 4px;
+    color: #7a7a9a; font-size: 11px; padding: 3px 6px; outline: none; cursor: pointer;
+  }
+  #body-raw-panel textarea {
+    width: 100%; min-height: 180px; background: #0e0e1e;
+    border: 1px solid #2a2a45; border-radius: 6px; color: #d4d4d8;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 12px;
+    padding: 10px; resize: vertical; outline: none; line-height: 1.6;
+  }
+  #body-raw-panel textarea:focus { border-color: #ff6c37; }
+
+  /* Auth */
+  .auth-section { max-width: 500px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 11px; font-weight: 600; color: #7a7a9a; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 5px; }
+  .form-group select, .form-group input {
+    width: 100%; background: #1e1e35; border: 1px solid #2e2e50;
+    border-radius: 5px; color: #d4d4d8; padding: 7px 10px; font-size: 12px; outline: none;
+  }
+  .form-group select:focus, .form-group input:focus { border-color: #ff6c37; }
+
+  /* Pre-request Script */
+  #script-panel { gap: 8px; }
+  .script-bar { display: flex; justify-content: space-between; align-items: center; }
+  .script-bar span { font-size: 11px; color: #5a5a7a; }
+  #script-area {
+    width: 100%; min-height: 160px; background: #0e0e1e;
+    border: 1px solid #2a2a45; border-radius: 6px; color: #a6e22e;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 12px;
+    padding: 10px; resize: vertical; outline: none; line-height: 1.6; flex: 1;
+  }
+  #script-area:focus { border-color: #ff6c37; }
+  .pm-docs {
+    background: #0e0e1e; border: 1px solid #1e1e35; border-radius: 6px;
+    padding: 10px 12px; font-size: 11px; color: #5a5a7a; font-family: monospace;
+    line-height: 1.7;
+  }
+  .pm-docs code { color: #a6e22e; }
+  .pm-docs b { color: #7a7aaa; }
+
+  /* ─── Splitter ──────────────────────────────────────────────── */
+  #splitter {
+    height: 5px; background: #2a2a45; cursor: row-resize; flex-shrink: 0;
+    transition: background .15s;
+  }
+  #splitter:hover { background: #ff6c37; }
+
+  /* ─── Response Panel ────────────────────────────────────────── */
+  #response-section { display: flex; flex-direction: column; min-height: 180px; background: #0f0f1e; }
+  #response-header {
+    display: flex; align-items: center; gap: 16px; padding: 8px 16px;
+    border-top: 1px solid #2a2a45; border-bottom: 1px solid #2a2a45;
+    background: #12121f; flex-shrink: 0;
+  }
+  #response-header span { font-size: 12px; font-weight: 600; color: #7a7a9a; }
+  .resp-meta { display: flex; gap: 16px; align-items: center; }
+  .resp-status { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+  .status-2xx { background: #1a3a1a; color: #4caf50; }
+  .status-3xx { background: #1a2a3a; color: #2196f3; }
+  .status-4xx { background: #3a2a1a; color: #ff9800; }
+  .status-5xx { background: #3a1a1a; color: #f44336; }
+  .resp-time, .resp-size { font-size: 11px; color: #5a5a7a; }
+  #resp-tabs { display: flex; align-items: center; padding: 0 16px; background: #12121f; flex-shrink: 0; }
+  .resp-tab { background: none; border: none; color: #7a7a9a; cursor: pointer; padding: 8px 12px; font-size: 12px; font-weight: 500; position: relative; transition: color .15s; }
+  .resp-tab:hover { color: #d4d4d8; }
+  .resp-tab.active { color: #ff6c37; }
+  .resp-tab.active::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: #ff6c37; }
+  #resp-content { flex: 1; overflow: hidden; display: flex; min-height: 0; }
+  .resp-panel { display: none; flex: 1; overflow-y: auto; padding: 12px 16px; }
+  .resp-panel.active { display: flex; flex-direction: column; }
+  #resp-body-pretty, #resp-body-raw {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 12px;
+    line-height: 1.6; white-space: pre-wrap; word-break: break-all;
+    flex: 1;
+  }
+  #resp-body-pretty .json-key { color: #66d9ef; }
+  #resp-body-pretty .json-str { color: #a6e22e; }
+  #resp-body-pretty .json-num { color: #fd971f; }
+  #resp-body-pretty .json-bool { color: #ae81ff; }
+  #resp-body-pretty .json-null { color: #f92672; }
+
+  #resp-headers-list { font-family: monospace; font-size: 12px; line-height: 1.8; }
+  .resp-hdr-row { display: flex; gap: 8px; border-bottom: 1px solid #1a1a2e; padding: 3px 0; }
+  .resp-hdr-key { color: #66d9ef; min-width: 200px; }
+  .resp-hdr-val { color: #a6e22e; }
+
+  /* Console */
+  #resp-console { font-family: monospace; font-size: 12px; line-height: 1.7; }
+  .console-line { padding: 2px 0; border-bottom: 1px solid #1a1a2e; display: flex; gap: 8px; }
+  .console-log { color: #d4d4d8; }
+  .console-info { color: #66d9ef; }
+  .console-warn { color: #fd971f; }
+  .console-error { color: #f92672; }
+  .console-ts { color: #3a3a5a; font-size: 10px; flex-shrink: 0; margin-top: 2px; }
+
+  /* Empty / loading states */
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; color: #3a3a5a; gap: 8px; }
+  .empty-state svg { width: 48px; height: 48px; opacity: .3; }
+  .empty-state p { font-size: 13px; }
+
+  /* Spinner */
+  .spinner { width: 18px; height: 18px; border: 2px solid #3a3a5a; border-top-color: #ff6c37; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; margin-right: 8px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px; background: #2a2a45;
+    border: 1px solid #3a3a60; border-radius: 8px; padding: 10px 16px;
+    color: #d4d4d8; font-size: 12px; z-index: 999;
+    transition: opacity .3s; pointer-events: none; display: none;
+  }
+  #toast.show { display: block; }
+  #toast.success { border-color: #4caf50; color: #4caf50; }
+  #toast.error { border-color: #f44336; color: #f44336; }
+
+  /* Save Modal */
+  #modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    z-index: 100; align-items: center; justify-content: center;
+  }
+  #modal-overlay.show { display: flex; }
+  #modal {
+    background: #16162a; border: 1px solid #2a2a45; border-radius: 10px;
+    padding: 24px; min-width: 340px; max-width: 440px;
+  }
+  #modal h3 { font-size: 15px; color: #d4d4d8; margin-bottom: 16px; }
+  #modal input {
+    width: 100%; background: #1e1e35; border: 1px solid #2e2e50;
+    border-radius: 5px; color: #d4d4d8; padding: 8px 10px; font-size: 13px;
+    outline: none; margin-bottom: 16px;
+  }
+  #modal input:focus { border-color: #ff6c37; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .btn-primary { background: #ff6c37; border: none; border-radius: 5px; color: #fff; padding: 7px 16px; cursor: pointer; font-size: 13px; transition: background .15s; }
+  .btn-primary:hover { background: #e55a28; }
+  .btn-cancel { background: none; border: 1px solid #2e2e50; border-radius: 5px; color: #7a7a9a; padding: 7px 14px; cursor: pointer; font-size: 13px; transition: all .15s; }
+  .btn-cancel:hover { background: #1e1e35; color: #d4d4d8; }
+
+  /* Resize handle */
+  #sidebar-resize {
+    width: 4px; background: transparent; cursor: col-resize; flex-shrink: 0;
+    transition: background .15s;
+  }
+  #sidebar-resize:hover { background: #ff6c37; }
+
+  /* ─── Env Badge ─────────────────────────────────────────────── */
+  #env-section { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; }
+  #env-section label { color: #5a5a7a; }
+  #env-input {
+    background: #1e1e35; border: 1px solid #2e2e50; border-radius: 4px;
+    color: #a6e22e; font-size: 11px; padding: 3px 7px; outline: none;
+    font-family: monospace; width: 180px;
+  }
+  #env-input:focus { border-color: #ff6c37; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Top Bar ─────────────────────────────────── -->
+  <div id="topbar">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="10" fill="#ff6c37" opacity=".15"/>
+        <path d="M8 12h8M14 9l3 3-3 3" stroke="#ff6c37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      API Client
+    </div>
+    <div id="env-section">
+      <label>Env vars (JSON):</label>
+      <input id="env-input" type="text" placeholder='{"base_url":"https://api.example.com"}' title="Environment variables as JSON — accessible in pre-request scripts as pm.environment.get(key)" />
+    </div>
+  </div>
+
+  <!-- ── Main ────────────────────────────────────── -->
+  <div id="main">
+
+    <!-- Sidebar -->
+    <div id="sidebar">
+      <div id="sidebar-header">
+        <span>Collections</span>
+        <button class="btn-sm" onclick="openNewRequest()" title="New Request">+ New</button>
+      </div>
+      <div id="sidebar-search">
+        <input type="text" id="coll-search" placeholder="Search saved requests…" oninput="renderCollections()" />
+      </div>
+      <div id="collections-list"></div>
+    </div>
+
+    <!-- Sidebar resize handle -->
+    <div id="sidebar-resize"></div>
+
+    <!-- Workspace -->
+    <div id="workspace">
+
+      <!-- URL Bar -->
+      <div id="url-bar">
+        <select id="method-select" onchange="onMethodChange()">
+          <option value="GET">GET</option>
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+          <option value="PATCH">PATCH</option>
+          <option value="DELETE">DELETE</option>
+          <option value="HEAD">HEAD</option>
+          <option value="OPTIONS">OPTIONS</option>
+        </select>
+        <input id="url-input" type="text" placeholder="Enter request URL or use {{base_url}}/path" />
+        <button id="btn-save" onclick="openSaveModal()">Save</button>
+        <button id="btn-send" onclick="sendRequest()">Send</button>
+      </div>
+
+      <!-- Request Tabs -->
+      <div id="req-tabs">
+        <button class="tab-btn active" data-tab="params" onclick="switchReqTab('params', this)">Params<span id="badge-params" class="tab-badge" style="display:none">0</span></button>
+        <button class="tab-btn" data-tab="auth" onclick="switchReqTab('auth', this)">Auth</button>
+        <button class="tab-btn" data-tab="headers" onclick="switchReqTab('headers', this)">Headers<span id="badge-headers" class="tab-badge" style="display:none">0</span></button>
+        <button class="tab-btn" data-tab="body" onclick="switchReqTab('body', this)">Body</button>
+        <button class="tab-btn" data-tab="script" onclick="switchReqTab('script', this)">Pre-request Script</button>
+      </div>
+
+      <!-- Request Content -->
+      <div id="req-content">
+
+        <!-- Params Tab -->
+        <div id="tab-params" class="req-panel active">
+          <table class="kv-table">
+            <thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead>
+            <tbody id="params-body"></tbody>
+          </table>
+          <div class="kv-add-row"><button class="btn-sm" onclick="addKVRow('params-body', updateParamsBadge)">+ Add Param</button></div>
+        </div>
+
+        <!-- Auth Tab -->
+        <div id="tab-auth" class="req-panel">
+          <div class="auth-section">
+            <div class="form-group">
+              <label>Auth Type</label>
+              <select id="auth-type" onchange="onAuthTypeChange()">
+                <option value="none">No Auth</option>
+                <option value="bearer">Bearer Token</option>
+                <option value="basic">Basic Auth</option>
+                <option value="apikey">API Key</option>
+              </select>
+            </div>
+            <div id="auth-bearer" style="display:none">
+              <div class="form-group"><label>Token</label><input type="text" id="auth-bearer-token" placeholder="Enter token…" /></div>
+            </div>
+            <div id="auth-basic" style="display:none">
+              <div class="form-group"><label>Username</label><input type="text" id="auth-basic-user" placeholder="Username" /></div>
+              <div class="form-group"><label>Password</label><input type="password" id="auth-basic-pass" placeholder="Password" /></div>
+            </div>
+            <div id="auth-apikey" style="display:none">
+              <div class="form-group"><label>Key Name</label><input type="text" id="auth-apikey-name" placeholder="X-API-Key" /></div>
+              <div class="form-group"><label>Value</label><input type="text" id="auth-apikey-val" placeholder="Your API key" /></div>
+              <div class="form-group">
+                <label>Add To</label>
+                <select id="auth-apikey-addto">
+                  <option value="header">Header</option>
+                  <option value="query">Query Params</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Headers Tab -->
+        <div id="tab-headers" class="req-panel">
+          <table class="kv-table">
+            <thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead>
+            <tbody id="headers-body"></tbody>
+          </table>
+          <div class="kv-add-row"><button class="btn-sm" onclick="addKVRow('headers-body', updateHeadersBadge)">+ Add Header</button></div>
+        </div>
+
+        <!-- Body Tab -->
+        <div id="tab-body" class="req-panel">
+          <div id="body-type-row">
+            <label class="body-radio-label"><input type="radio" name="body-type" value="none" checked onchange="onBodyTypeChange()" /> none</label>
+            <label class="body-radio-label"><input type="radio" name="body-type" value="form-data" onchange="onBodyTypeChange()" /> form-data</label>
+            <label class="body-radio-label"><input type="radio" name="body-type" value="urlencoded" onchange="onBodyTypeChange()" /> x-www-form-urlencoded</label>
+            <label class="body-radio-label"><input type="radio" name="body-type" value="raw" onchange="onBodyTypeChange()" /> raw</label>
+            <select id="raw-format-select" style="display:none" onchange="updateContentTypeHeader()">
+              <option value="JSON">JSON</option>
+              <option value="Text">Text</option>
+              <option value="XML">XML</option>
+              <option value="HTML">HTML</option>
+            </select>
+          </div>
+          <div id="body-none-panel"><p style="color:#3a3a5a;font-size:12px;padding:8px 0;">This request has no body.</p></div>
+          <div id="body-form-panel" style="display:none">
+            <table class="kv-table">
+              <thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead>
+              <tbody id="formdata-body"></tbody>
+            </table>
+            <div class="kv-add-row"><button class="btn-sm" onclick="addKVRow('formdata-body', ()=>{})">+ Add Field</button></div>
+          </div>
+          <div id="body-urlenc-panel" style="display:none">
+            <table class="kv-table">
+              <thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead>
+              <tbody id="urlenc-body"></tbody>
+            </table>
+            <div class="kv-add-row"><button class="btn-sm" onclick="addKVRow('urlenc-body', ()=>{})">+ Add Field</button></div>
+          </div>
+          <div id="body-raw-panel" style="display:none">
+            <textarea id="raw-body" placeholder="Enter request body…"></textarea>
+          </div>
+        </div>
+
+        <!-- Pre-request Script Tab -->
+        <div id="tab-script" class="req-panel" style="gap:10px">
+          <div class="script-bar">
+            <span>JavaScript runs before every request. Use the <code style="color:#a6e22e">pm</code> object to interact with the request.</span>
+            <button class="btn-sm" onclick="clearScript()">Clear</button>
+          </div>
+          <textarea id="script-area" spellcheck="false" placeholder="// Example:
+// pm.environment.set('token', 'my-secret');
+// pm.request.headers.set('X-Custom', 'value');
+// console.log('About to send:', pm.request.url);"></textarea>
+          <div class="pm-docs">
+            <b>pm object reference</b><br/>
+            <code>pm.environment.get(key)</code> — get env variable<br/>
+            <code>pm.environment.set(key, value)</code> — set env variable<br/>
+            <code>pm.request.url</code> — current URL (read/write)<br/>
+            <code>pm.request.method</code> — HTTP method (read/write)<br/>
+            <code>pm.request.headers.set(key, value)</code> — add/modify header<br/>
+            <code>pm.request.headers.get(key)</code> — read header<br/>
+            <code>pm.request.body</code> — raw body string (read/write)<br/>
+            <code>console.log / .info / .warn / .error</code> — captured in Console tab
+          </div>
+        </div>
+
+      </div><!-- /req-content -->
+
+      <!-- Splitter -->
+      <div id="splitter"></div>
+
+      <!-- Response Section -->
+      <div id="response-section">
+        <div id="response-header">
+          <span>Response</span>
+          <div class="resp-meta" id="resp-meta" style="display:none">
+            <span class="resp-status" id="resp-status-badge"></span>
+            <span class="resp-time" id="resp-time-badge"></span>
+            <span class="resp-size" id="resp-size-badge"></span>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:8px">
+            <button class="btn-sm" onclick="copyResponse()">Copy</button>
+            <button class="btn-sm" onclick="clearResponse()">Clear</button>
+          </div>
+        </div>
+        <div id="resp-tabs">
+          <button class="resp-tab active" onclick="switchRespTab('body-pretty', this)">Pretty</button>
+          <button class="resp-tab" onclick="switchRespTab('body-raw', this)">Raw</button>
+          <button class="resp-tab" onclick="switchRespTab('resp-headers', this)">Headers</button>
+          <button class="resp-tab" onclick="switchRespTab('console', this)">Console<span id="badge-console" class="tab-badge" style="display:none">0</span></button>
+        </div>
+        <div id="resp-content">
+          <div id="panel-body-pretty" class="resp-panel active">
+            <div class="empty-state" id="resp-empty">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M8 12h8M14 9l3 3-3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <p>Hit <strong>Send</strong> to get a response</p>
+            </div>
+            <pre id="resp-body-pretty" style="display:none"></pre>
+          </div>
+          <div id="panel-body-raw" class="resp-panel">
+            <pre id="resp-body-raw"></pre>
+          </div>
+          <div id="panel-resp-headers" class="resp-panel">
+            <div id="resp-headers-list"></div>
+          </div>
+          <div id="panel-console" class="resp-panel">
+            <div id="resp-console"></div>
+          </div>
+        </div>
+      </div><!-- /response-section -->
+
+    </div><!-- /workspace -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- Save Modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <h3>Save Request</h3>
+    <input type="text" id="save-name-input" placeholder="Request name…" />
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveRequest()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+//  State
+// ════════════════════════════════════════════════════════════════
+let collections = JSON.parse(localStorage.getItem('api_collections') || '[]');
+let env = {};            // parsed env vars
+let consoleLines = [];   // captured console output
+let lastRawResponse = '';// for copy / raw view
+let respHeaders = {};
+
+// ════════════════════════════════════════════════════════════════
+//  KV Row helpers
+// ════════════════════════════════════════════════════════════════
+function createKVRow(onChange) {
+  const tr = document.createElement('tr');
+  tr.className = 'kv-row';
+  tr.innerHTML = `
+    <td><input type="checkbox" class="kv-check" checked /></td>
+    <td><input type="text" class="kv-input" placeholder="Key" /></td>
+    <td><input type="text" class="kv-input" placeholder="Value" /></td>
+    <td><input type="text" class="kv-input" placeholder="Description" /></td>
+    <td><button class="kv-del" title="Delete row">×</button></td>
+  `;
+  tr.querySelector('.kv-del').onclick = () => { tr.remove(); if (onChange) onChange(); };
+  if (onChange) {
+    tr.querySelectorAll('input').forEach(i => i.addEventListener('input', onChange));
+  }
+  return tr;
+}
+
+function addKVRow(tbodyId, onChange) {
+  const tbody = document.getElementById(tbodyId);
+  tbody.appendChild(createKVRow(onChange));
+}
+
+function getKVRows(tbodyId) {
+  const rows = [];
+  document.getElementById(tbodyId).querySelectorAll('tr.kv-row').forEach(tr => {
+    const inputs = tr.querySelectorAll('input.kv-input');
+    const enabled = tr.querySelector('.kv-check').checked;
+    const key = inputs[0].value.trim();
+    const value = inputs[1].value.trim();
+    const desc = inputs[2].value.trim();
+    if (key) rows.push({ enabled, key, value, desc });
+  });
+  return rows;
+}
+
+function setKVRows(tbodyId, rows, onChange) {
+  const tbody = document.getElementById(tbodyId);
+  tbody.innerHTML = '';
+  (rows || []).forEach(r => {
+    const tr = createKVRow(onChange);
+    tr.querySelectorAll('input.kv-input')[0].value = r.key || '';
+    tr.querySelectorAll('input.kv-input')[1].value = r.value || '';
+    tr.querySelectorAll('input.kv-input')[2].value = r.desc || '';
+    tr.querySelector('.kv-check').checked = r.enabled !== false;
+    tbody.appendChild(tr);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Tab switching
+// ════════════════════════════════════════════════════════════════
+function switchReqTab(tabId, btn) {
+  document.querySelectorAll('#req-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#req-content .req-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + tabId).classList.add('active');
+}
+
+function switchRespTab(tabId, btn) {
+  document.querySelectorAll('#resp-tabs .resp-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#resp-content .resp-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-' + tabId).classList.add('active');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Badges
+// ════════════════════════════════════════════════════════════════
+function updateParamsBadge() {
+  const n = getKVRows('params-body').filter(r => r.enabled).length;
+  const badge = document.getElementById('badge-params');
+  badge.textContent = n; badge.style.display = n ? '' : 'none';
+}
+function updateHeadersBadge() {
+  const n = getKVRows('headers-body').filter(r => r.enabled).length;
+  const badge = document.getElementById('badge-headers');
+  badge.textContent = n; badge.style.display = n ? '' : 'none';
+}
+function updateConsoleBadge() {
+  const n = consoleLines.length;
+  const badge = document.getElementById('badge-console');
+  badge.textContent = n; badge.style.display = n ? '' : 'none';
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Auth
+// ════════════════════════════════════════════════════════════════
+function onAuthTypeChange() {
+  const type = document.getElementById('auth-type').value;
+  ['bearer','basic','apikey'].forEach(t => {
+    document.getElementById('auth-' + t).style.display = (type === t) ? '' : 'none';
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Body type
+// ════════════════════════════════════════════════════════════════
+function onBodyTypeChange() {
+  const val = document.querySelector('input[name=body-type]:checked').value;
+  document.getElementById('body-none-panel').style.display   = val === 'none'      ? '' : 'none';
+  document.getElementById('body-form-panel').style.display   = val === 'form-data' ? '' : 'none';
+  document.getElementById('body-urlenc-panel').style.display = val === 'urlencoded'? '' : 'none';
+  document.getElementById('body-raw-panel').style.display    = val === 'raw'       ? '' : 'none';
+  document.getElementById('raw-format-select').style.display = val === 'raw'       ? '' : 'none';
+  // Label colours
+  document.querySelectorAll('.body-radio-label').forEach(l => {
+    l.classList.toggle('selected', l.querySelector('input').value === val);
+  });
+  updateContentTypeHeader();
+}
+
+function updateContentTypeHeader() {
+  const val = document.querySelector('input[name=body-type]:checked').value;
+  const fmt = document.getElementById('raw-format-select').value;
+  let ct = '';
+  if (val === 'urlencoded') ct = 'application/x-www-form-urlencoded';
+  else if (val === 'form-data') ct = '';  // let browser set boundary
+  else if (val === 'raw') {
+    const map = { JSON:'application/json', Text:'text/plain', XML:'application/xml', HTML:'text/html' };
+    ct = map[fmt] || '';
+  }
+  // Auto-set Content-Type header
+  const rows = getKVRows('headers-body');
+  const existing = rows.find(r => r.key.toLowerCase() === 'content-type');
+  if (!existing && ct) {
+    addKVRow('headers-body', updateHeadersBadge);
+    const lastRow = document.getElementById('headers-body').lastElementChild;
+    if (lastRow) {
+      lastRow.querySelectorAll('input.kv-input')[0].value = 'Content-Type';
+      lastRow.querySelectorAll('input.kv-input')[1].value = ct;
+    }
+    updateHeadersBadge();
+  } else if (existing && ct) {
+    document.getElementById('headers-body').querySelectorAll('tr.kv-row').forEach(tr => {
+      if (tr.querySelectorAll('input.kv-input')[0].value.toLowerCase() === 'content-type') {
+        tr.querySelectorAll('input.kv-input')[1].value = ct;
+      }
+    });
+  }
+}
+
+function onMethodChange() {
+  const method = document.getElementById('method-select').value;
+  const needsBody = ['POST','PUT','PATCH'];
+  if (needsBody.includes(method)) {
+    // Switch to body tab if raw is selected and it's a method that supports body
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Environment variables
+// ════════════════════════════════════════════════════════════════
+document.getElementById('env-input').addEventListener('input', () => {
+  try {
+    env = JSON.parse(document.getElementById('env-input').value || '{}');
+    localStorage.setItem('api_env', document.getElementById('env-input').value);
+  } catch(e) { /* invalid json — keep old env */ }
+});
+// Restore env
+const savedEnv = localStorage.getItem('api_env');
+if (savedEnv) {
+  document.getElementById('env-input').value = savedEnv;
+  try { env = JSON.parse(savedEnv); } catch(e) {}
+}
+
+function interpolate(str) {
+  return str.replace(/\{\{(\w+)\}\}/g, (_, k) => env[k] !== undefined ? env[k] : '{{' + k + '}}');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Pre-request Script Engine
+// ════════════════════════════════════════════════════════════════
+function buildPmObject(requestState) {
+  const capturedLogs = [];
+  const fakeConsole = ['log','info','warn','error'].reduce((acc, lvl) => {
+    acc[lvl] = (...args) => capturedLogs.push({ lvl, msg: args.map(a => typeof a === 'object' ? JSON.stringify(a,null,2) : String(a)).join(' '), ts: new Date().toLocaleTimeString() });
+    return acc;
+  }, {});
+
+  const pm = {
+    environment: {
+      get: (k) => env[k],
+      set: (k, v) => { env[k] = v; try { const cur = JSON.parse(document.getElementById('env-input').value||'{}'); cur[k]=v; document.getElementById('env-input').value=JSON.stringify(cur); localStorage.setItem('api_env', JSON.stringify(cur)); } catch(e) {} }
+    },
+    request: requestState,
+    _logs: capturedLogs
+  };
+  return { pm, fakeConsole };
+}
+
+function runPreRequestScript(script, requestState) {
+  if (!script.trim()) return { logs: [] };
+  const { pm, fakeConsole } = buildPmObject(requestState);
+  try {
+    const fn = new Function('pm', 'console', `"use strict";\n${script}`);
+    fn(pm, fakeConsole);
+  } catch(e) {
+    pm._logs.push({ lvl: 'error', msg: 'Script error: ' + e.message, ts: new Date().toLocaleTimeString() });
+  }
+  return { logs: pm._logs };
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Send Request
+// ════════════════════════════════════════════════════════════════
+async function sendRequest() {
+  const rawUrl = document.getElementById('url-input').value.trim();
+  if (!rawUrl) { showToast('Please enter a URL', 'error'); return; }
+
+  // --- Build request state for pm ---
+  const method = document.getElementById('method-select').value;
+  const headerRows = getKVRows('headers-body').filter(r => r.enabled);
+  const headersMap = {};
+  headerRows.forEach(r => { headersMap[r.key] = r.value; });
+
+  const requestState = {
+    url: interpolate(rawUrl),
+    method,
+    headers: {
+      _map: headersMap,
+      get: (k) => headersMap[k],
+      set: (k, v) => { headersMap[k] = interpolate(v); }
+    },
+    body: document.getElementById('raw-body').value
+  };
+
+  // --- Run pre-request script ---
+  const script = document.getElementById('script-area').value;
+  const { logs } = runPreRequestScript(script, requestState);
+  consoleLines = logs;
+  renderConsole();
+  updateConsoleBadge();
+  if (logs.length) switchRespTab('console', document.querySelector('.resp-tab:last-child'));
+
+  // --- Build final URL + params ---
+  let finalUrl = requestState.url;
+  const paramRows = getKVRows('params-body').filter(r => r.enabled);
+  if (paramRows.length) {
+    const qs = paramRows.map(r => encodeURIComponent(interpolate(r.key)) + '=' + encodeURIComponent(interpolate(r.value))).join('&');
+    finalUrl += (finalUrl.includes('?') ? '&' : '?') + qs;
+  }
+  // API key in query
+  const authType = document.getElementById('auth-type').value;
+  if (authType === 'apikey' && document.getElementById('auth-apikey-addto').value === 'query') {
+    const k = document.getElementById('auth-apikey-name').value || 'api_key';
+    const v = document.getElementById('auth-apikey-val').value;
+    finalUrl += (finalUrl.includes('?') ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent(v);
+  }
+
+  // --- Build headers ---
+  const finalHeaders = { ...requestState.headers._map };
+  // Auth headers
+  if (authType === 'bearer') {
+    finalHeaders['Authorization'] = 'Bearer ' + document.getElementById('auth-bearer-token').value;
+  } else if (authType === 'basic') {
+    const creds = btoa(document.getElementById('auth-basic-user').value + ':' + document.getElementById('auth-basic-pass').value);
+    finalHeaders['Authorization'] = 'Basic ' + creds;
+  } else if (authType === 'apikey' && document.getElementById('auth-apikey-addto').value === 'header') {
+    const k = document.getElementById('auth-apikey-name').value || 'X-API-Key';
+    finalHeaders[k] = document.getElementById('auth-apikey-val').value;
+  }
+
+  // --- Build body ---
+  let body = undefined;
+  const bodyType = document.querySelector('input[name=body-type]:checked').value;
+  if (bodyType === 'raw') {
+    body = requestState.body;
+  } else if (bodyType === 'urlencoded') {
+    const rows = getKVRows('urlenc-body').filter(r => r.enabled);
+    body = rows.map(r => encodeURIComponent(interpolate(r.key)) + '=' + encodeURIComponent(interpolate(r.value))).join('&');
+  } else if (bodyType === 'form-data') {
+    const fd = new FormData();
+    getKVRows('formdata-body').filter(r => r.enabled).forEach(r => fd.append(interpolate(r.key), interpolate(r.value)));
+    body = fd;
+    // Don't set Content-Type for FormData — browser adds boundary
+    delete finalHeaders['Content-Type'];
+  }
+  const noBodyMethods = ['GET','HEAD','OPTIONS'];
+  if (noBodyMethods.includes(method)) body = undefined;
+
+  // --- UI: loading state ---
+  const btn = document.getElementById('btn-send');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Sending…';
+  clearResponseUI();
+  const startTime = performance.now();
+
+  try {
+    const res = await fetch(finalUrl, {
+      method: requestState.method,
+      headers: finalHeaders,
+      body,
+      redirect: 'follow'
+    });
+    const elapsed = Math.round(performance.now() - startTime);
+    const rawText = await res.text();
+    lastRawResponse = rawText;
+    respHeaders = {};
+    res.headers.forEach((v, k) => { respHeaders[k] = v; });
+    const bytes = new TextEncoder().encode(rawText).length;
+    showResponse(res.status, res.statusText, elapsed, bytes, rawText, respHeaders);
+  } catch(e) {
+    lastRawResponse = '';
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Response rendering
+// ════════════════════════════════════════════════════════════════
+function showResponse(status, statusText, ms, bytes, body, headers) {
+  document.getElementById('resp-empty').style.display = 'none';
+  document.getElementById('resp-meta').style.display = '';
+
+  const badge = document.getElementById('resp-status-badge');
+  badge.textContent = status + ' ' + statusText;
+  badge.className = 'resp-status ' + (status < 300 ? 'status-2xx' : status < 400 ? 'status-3xx' : status < 500 ? 'status-4xx' : 'status-5xx');
+
+  document.getElementById('resp-time-badge').textContent = ms + ' ms';
+  const kbSize = bytes < 1024 ? bytes + ' B' : (bytes/1024).toFixed(2) + ' KB';
+  document.getElementById('resp-size-badge').textContent = kbSize;
+
+  // Pretty body
+  const pretty = document.getElementById('resp-body-pretty');
+  pretty.style.display = '';
+  try {
+    const parsed = JSON.parse(body);
+    pretty.innerHTML = syntaxHighlight(JSON.stringify(parsed, null, 2));
+  } catch(e) {
+    pretty.textContent = body;
+  }
+
+  // Raw body
+  document.getElementById('resp-body-raw').textContent = body;
+
+  // Headers
+  const hList = document.getElementById('resp-headers-list');
+  hList.innerHTML = '';
+  Object.entries(headers).forEach(([k,v]) => {
+    const row = document.createElement('div');
+    row.className = 'resp-hdr-row';
+    row.innerHTML = `<span class="resp-hdr-key">${escHtml(k)}</span><span class="resp-hdr-val">${escHtml(v)}</span>`;
+    hList.appendChild(row);
+  });
+
+  switchRespTab('body-pretty', document.querySelector('#resp-tabs .resp-tab:first-child'));
+}
+
+function showError(msg) {
+  document.getElementById('resp-empty').style.display = 'none';
+  document.getElementById('resp-meta').style.display = '';
+  const badge = document.getElementById('resp-status-badge');
+  badge.textContent = 'Error';
+  badge.className = 'resp-status status-5xx';
+  document.getElementById('resp-time-badge').textContent = '';
+  document.getElementById('resp-size-badge').textContent = '';
+  const pretty = document.getElementById('resp-body-pretty');
+  pretty.style.display = '';
+  pretty.textContent = '⚠ ' + msg + '\n\nNote: CORS policies may block cross-origin requests in the browser. Try a browser extension like "CORS Unblock" or run a local CORS proxy.';
+  showToast('Request failed: ' + msg.slice(0, 60), 'error');
+}
+
+function clearResponseUI() {
+  document.getElementById('resp-empty').style.display = '';
+  document.getElementById('resp-meta').style.display = 'none';
+  document.getElementById('resp-body-pretty').style.display = 'none';
+  document.getElementById('resp-body-pretty').innerHTML = '';
+  document.getElementById('resp-body-raw').textContent = '';
+  document.getElementById('resp-headers-list').innerHTML = '';
+  lastRawResponse = '';
+}
+
+function clearResponse() {
+  clearResponseUI();
+  consoleLines = [];
+  renderConsole();
+  updateConsoleBadge();
+}
+
+function copyResponse() {
+  if (!lastRawResponse) { showToast('No response to copy', 'error'); return; }
+  navigator.clipboard.writeText(lastRawResponse).then(() => showToast('Copied to clipboard ✓', 'success'));
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Console
+// ════════════════════════════════════════════════════════════════
+function renderConsole() {
+  const el = document.getElementById('resp-console');
+  if (!consoleLines.length) { el.innerHTML = '<span style="color:#3a3a5a;font-size:12px">No console output.</span>'; return; }
+  el.innerHTML = consoleLines.map(l => `
+    <div class="console-line">
+      <span class="console-ts">${escHtml(l.ts)}</span>
+      <span class="console-${l.lvl}">[${l.lvl.toUpperCase()}] ${escHtml(l.msg)}</span>
+    </div>`).join('');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Collections (localStorage)
+// ════════════════════════════════════════════════════════════════
+function saveCollections() {
+  localStorage.setItem('api_collections', JSON.stringify(collections));
+}
+
+function openSaveModal() {
+  const name = document.getElementById('url-input').value.trim() || 'Untitled';
+  document.getElementById('save-name-input').value = name;
+  document.getElementById('modal-overlay').classList.add('show');
+  setTimeout(() => document.getElementById('save-name-input').select(), 50);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+}
+
+document.getElementById('save-name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveRequest();
+  if (e.key === 'Escape') closeModal();
+});
+
+function saveRequest() {
+  const name = document.getElementById('save-name-input').value.trim();
+  if (!name) { showToast('Please enter a request name', 'error'); return; }
+
+  const bodyType = document.querySelector('input[name=body-type]:checked').value;
+  const req = {
+    id: Date.now(),
+    name,
+    method: document.getElementById('method-select').value,
+    url: document.getElementById('url-input').value,
+    params: getKVRows('params-body'),
+    headers: getKVRows('headers-body'),
+    authType: document.getElementById('auth-type').value,
+    authData: {
+      bearerToken: document.getElementById('auth-bearer-token').value,
+      basicUser: document.getElementById('auth-basic-user').value,
+      basicPass: document.getElementById('auth-basic-pass').value,
+      apiKeyName: document.getElementById('auth-apikey-name').value,
+      apiKeyVal: document.getElementById('auth-apikey-val').value,
+      apiKeyAddTo: document.getElementById('auth-apikey-addto').value,
+    },
+    bodyType,
+    rawFormat: document.getElementById('raw-format-select').value,
+    rawBody: document.getElementById('raw-body').value,
+    formData: getKVRows('formdata-body'),
+    urlEncoded: getKVRows('urlenc-body'),
+    script: document.getElementById('script-area').value,
+    savedAt: new Date().toISOString(),
+    response: lastRawResponse ? { body: lastRawResponse, headers: respHeaders } : null
+  };
+
+  // Update existing if same name
+  const idx = collections.findIndex(c => c.name === name);
+  if (idx >= 0) {
+    req.id = collections[idx].id;
+    collections[idx] = req;
+  } else {
+    collections.unshift(req);
+  }
+  saveCollections();
+  closeModal();
+  renderCollections();
+  showToast('Request saved ✓', 'success');
+}
+
+function loadRequest(id) {
+  const req = collections.find(c => c.id === id);
+  if (!req) return;
+
+  document.getElementById('method-select').value = req.method || 'GET';
+  document.getElementById('url-input').value = req.url || '';
+  setKVRows('params-body', req.params, updateParamsBadge);
+  setKVRows('headers-body', req.headers, updateHeadersBadge);
+  updateParamsBadge(); updateHeadersBadge();
+
+  // Auth
+  document.getElementById('auth-type').value = req.authType || 'none';
+  onAuthTypeChange();
+  if (req.authData) {
+    document.getElementById('auth-bearer-token').value = req.authData.bearerToken || '';
+    document.getElementById('auth-basic-user').value = req.authData.basicUser || '';
+    document.getElementById('auth-basic-pass').value = req.authData.basicPass || '';
+    document.getElementById('auth-apikey-name').value = req.authData.apiKeyName || '';
+    document.getElementById('auth-apikey-val').value = req.authData.apiKeyVal || '';
+    document.getElementById('auth-apikey-addto').value = req.authData.apiKeyAddTo || 'header';
+  }
+
+  // Body
+  const bt = req.bodyType || 'none';
+  document.querySelectorAll('input[name=body-type]').forEach(r => r.checked = (r.value === bt));
+  document.getElementById('raw-format-select').value = req.rawFormat || 'JSON';
+  document.getElementById('raw-body').value = req.rawBody || '';
+  setKVRows('formdata-body', req.formData, ()=>{});
+  setKVRows('urlenc-body', req.urlEncoded, ()=>{});
+  onBodyTypeChange();
+
+  // Script
+  document.getElementById('script-area').value = req.script || '';
+
+  // Restore saved response (if any)
+  if (req.response) {
+    lastRawResponse = req.response.body;
+    respHeaders = req.response.headers || {};
+    document.getElementById('resp-empty').style.display = 'none';
+    document.getElementById('resp-meta').style.display = '';
+    const badge = document.getElementById('resp-status-badge');
+    badge.textContent = 'Saved Response';
+    badge.className = 'resp-status status-2xx';
+    document.getElementById('resp-time-badge').textContent = '';
+    document.getElementById('resp-size-badge').textContent = '(saved)';
+    const pretty = document.getElementById('resp-body-pretty');
+    pretty.style.display = '';
+    try {
+      pretty.innerHTML = syntaxHighlight(JSON.stringify(JSON.parse(req.response.body), null, 2));
+    } catch(e) { pretty.textContent = req.response.body; }
+    document.getElementById('resp-body-raw').textContent = req.response.body;
+    const hList = document.getElementById('resp-headers-list');
+    hList.innerHTML = '';
+    Object.entries(respHeaders).forEach(([k,v]) => {
+      const row = document.createElement('div');
+      row.className = 'resp-hdr-row';
+      row.innerHTML = `<span class="resp-hdr-key">${escHtml(k)}</span><span class="resp-hdr-val">${escHtml(v)}</span>`;
+      hList.appendChild(row);
+    });
+  } else {
+    clearResponseUI();
+  }
+
+  // Highlight active collection item
+  document.querySelectorAll('.collection-item').forEach(el => {
+    el.classList.toggle('active', parseInt(el.dataset.id) === id);
+  });
+}
+
+function deleteRequest(id) {
+  collections = collections.filter(c => c.id !== id);
+  saveCollections();
+  renderCollections();
+  showToast('Request deleted', 'success');
+}
+
+function renderCollections() {
+  const query = (document.getElementById('coll-search').value || '').toLowerCase();
+  const list = document.getElementById('collections-list');
+  const filtered = collections.filter(c => c.name.toLowerCase().includes(query) || c.url.toLowerCase().includes(query));
+
+  if (!filtered.length) {
+    list.innerHTML = `<div id="sidebar-empty">${query ? 'No matches found.' : 'No saved requests yet.<br/>Click <strong>Save</strong> to save a request.'}</div>`;
+    return;
+  }
+
+  list.innerHTML = '';
+  filtered.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'collection-item';
+    item.dataset.id = c.id;
+    const colors = { GET:'#4caf50',POST:'#ff9800',PUT:'#2196f3',PATCH:'#9c27b0',DELETE:'#f44336',HEAD:'#607d8b',OPTIONS:'#00bcd4' };
+    const col = colors[c.method] || '#9e9e9e';
+    item.innerHTML = `
+      <span class="coll-method" style="color:${col};border:1px solid ${col}30;background:${col}15">${c.method}</span>
+      <span class="coll-name" title="${escHtml(c.url)}">${escHtml(c.name)}</span>
+      <button class="coll-delete" title="Delete">×</button>
+    `;
+    item.onclick = (e) => {
+      if (e.target.classList.contains('coll-delete')) { deleteRequest(c.id); return; }
+      loadRequest(c.id);
+    };
+    list.appendChild(item);
+  });
+}
+
+function openNewRequest() {
+  document.getElementById('method-select').value = 'GET';
+  document.getElementById('url-input').value = '';
+  document.getElementById('params-body').innerHTML = '';
+  document.getElementById('headers-body').innerHTML = '';
+  document.getElementById('formdata-body').innerHTML = '';
+  document.getElementById('urlenc-body').innerHTML = '';
+  document.getElementById('raw-body').value = '';
+  document.getElementById('script-area').value = '';
+  document.getElementById('auth-type').value = 'none';
+  onAuthTypeChange();
+  document.querySelectorAll('input[name=body-type]')[0].checked = true;
+  onBodyTypeChange();
+  updateParamsBadge(); updateHeadersBadge();
+  clearResponseUI();
+  document.querySelectorAll('.collection-item').forEach(el => el.classList.remove('active'));
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Syntax Highlight (JSON)
+// ════════════════════════════════════════════════════════════════
+function syntaxHighlight(json) {
+  json = escHtml(json);
+  return json.replace(/("(\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, match => {
+    let cls = 'json-num';
+    if (/^"/.test(match)) { cls = /:$/.test(match) ? 'json-key' : 'json-str'; }
+    else if (/true|false/.test(match)) cls = 'json-bool';
+    else if (/null/.test(match)) cls = 'json-null';
+    return `<span class="${cls}">${match}</span>`;
+  });
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Toast
+// ════════════════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg, type='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 2500);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Splitter drag (resize response panel)
+// ════════════════════════════════════════════════════════════════
+const splitter = document.getElementById('splitter');
+let isDragging = false;
+splitter.addEventListener('mousedown', e => { isDragging = true; e.preventDefault(); });
+document.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  const workspace = document.getElementById('workspace');
+  const wRect = workspace.getBoundingClientRect();
+  const offset = e.clientY - wRect.top;
+  const totalH = wRect.height;
+  const pct = Math.min(80, Math.max(20, (offset / totalH) * 100));
+  document.getElementById('req-content').style.flex = 'none';
+  document.getElementById('req-content').style.height = pct + '%';
+  document.getElementById('response-section').style.flex = '1';
+});
+document.addEventListener('mouseup', () => { isDragging = false; });
+
+// ════════════════════════════════════════════════════════════════
+//  Sidebar resize
+// ════════════════════════════════════════════════════════════════
+const sidebarResize = document.getElementById('sidebar-resize');
+let sidebarDragging = false;
+sidebarResize.addEventListener('mousedown', e => { sidebarDragging = true; e.preventDefault(); });
+document.addEventListener('mousemove', e => {
+  if (!sidebarDragging) return;
+  const w = Math.min(400, Math.max(150, e.clientX));
+  document.getElementById('sidebar').style.width = w + 'px';
+});
+document.addEventListener('mouseup', () => { sidebarDragging = false; });
+
+// ════════════════════════════════════════════════════════════════
+//  Script helpers
+// ════════════════════════════════════════════════════════════════
+function clearScript() {
+  document.getElementById('script-area').value = '';
+}
+
+// ════════════════════════════════════════════════════════════════
+//  Keyboard shortcut: Ctrl+Enter to send
+// ════════════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    sendRequest();
+  }
+  if (e.key === 'Escape') closeModal();
+});
+
+// Click outside modal to close
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+});
+
+// ════════════════════════════════════════════════════════════════
+//  Init
+// ════════════════════════════════════════════════════════════════
+renderCollections();
+// Seed a placeholder row in params & headers for discoverability
+addKVRow('params-body', updateParamsBadge);
+addKVRow('headers-body', updateHeadersBadge);
+</script>
+</body>
+</html>
